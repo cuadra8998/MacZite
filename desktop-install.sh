@@ -51,6 +51,10 @@ patches = [
     ("installer_choices.py", "no boot splash on Bazzite",
      "nautilus_bookmarks=True, plymouth=True,",
      "nautilus_bookmarks=True, plymouth=False,"),  # no inline comment: the line continues
+    # macOS keeps the black pointer in dark mode; Tahoe switches to a white one.
+    ("theme_switch.py", "black cursor in dark mode",
+     'laf, icon, cursor = LAF_DARK, "MacTahoeLiquidKde-Icons-dark", "MacTahoeLiquidKde-Dark"',
+     'laf, icon, cursor = LAF_DARK, "MacTahoeLiquidKde-Icons-dark", "MacTahoeLiquidKde"'),
 ]
 for name, label, old, new in patches:
     p = root / name; s = p.read_text()
