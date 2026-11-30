@@ -12,6 +12,28 @@ gaming.
 > Bazzite deployment around (it stays in the boot menu after rebasing) so you
 > can always boot back.
 
+## Download
+
+MacZite is published as a bootable container image on the GitHub Container
+Registry. A new build comes out every day, on top of the latest Bazzite:
+
+**[ghcr.io/cuadra8998/maczite](https://github.com/cuadra8998/MacZite/pkgs/container/maczite)**
+
+| Tag | What it is |
+| --- | --- |
+| `latest` | The newest build. Use this to keep getting updates. |
+| `YYYYMMDD` (e.g. `20261130`) | A fixed snapshot of that day's build. Use this to pin a version. |
+
+All tags are listed on the
+[package page](https://github.com/cuadra8998/MacZite/pkgs/container/maczite).
+You don't download a file: you switch an existing Bazzite install over to the
+image with `rpm-ostree` (see [Install](#install)). To pin a snapshot instead of
+following `latest`:
+
+```bash
+rpm-ostree rebase ostree-unverified-registry:ghcr.io/cuadra8998/maczite:20261130
+```
+
 ## Why a custom image?
 
 Bazzite is an image-based ("atomic") Fedora: `/usr` is read-only and every
