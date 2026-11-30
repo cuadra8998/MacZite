@@ -16,12 +16,15 @@ if [[ ! -d "$IMAGE_SRC" ]]; then
     exit 1
 fi
 
-image_commit=$(git -C "$IMAGE_SRC" rev-parse HEAD)
+# The image copy is root-owned; allow git to read it without a global config change.
+img_git() { git -c safe.directory="$IMAGE_SRC" "$@"; }
+
+image_commit=$(img_git -C "$IMAGE_SRC" rev-parse HEAD)
 if [[ -d "$CHECKOUT/.git" ]]; then
     have=$(git -C "$CHECKOUT" rev-parse HEAD)
     if [[ "$have" != "$image_commit" ]]; then
         echo "==> Updating $CHECKOUT to the image's Tahoe version (${image_commit:0:7})"
-        git -C "$CHECKOUT" fetch --quiet "$IMAGE_SRC" "$image_commit"
+        img_git -C "$CHECKOUT" fetch --quiet "$IMAGE_SRC" "$image_commit"
         git -C "$CHECKOUT" checkout --quiet "$image_commit"
     fi
 else
