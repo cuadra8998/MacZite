@@ -50,7 +50,7 @@ patches = [
      "user_home = os.path.realpath(pwd.getpwuid(sudo_uid).pw_dir)  # MacZite: /home is a symlink on atomic Fedora"),
     ("installer_choices.py", "no boot splash on Bazzite",
      "nautilus_bookmarks=True, plymouth=True,",
-     "nautilus_bookmarks=True, plymouth=False,  # MacZite: initramfs lives in the image"),
+     "nautilus_bookmarks=True, plymouth=False,"),  # no inline comment: the line continues
 ]
 for name, label, old, new in patches:
     p = root / name; s = p.read_text()
