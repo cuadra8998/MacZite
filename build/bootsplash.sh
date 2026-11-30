@@ -27,6 +27,12 @@ for moddir in /usr/lib/modules/*/; do
     dracut --no-hostonly --kver "$kver" --reproducible --zstd \
         --add ostree -f "$moddir/initramfs.img"
     chmod 0600 "$moddir/initramfs.img"
-    lsinitrd "$moddir/initramfs.img" | grep -q "plymouth/themes/${THEME}/${THEME}.script" \
-        || { echo "!! ${THEME} missing from initramfs for $kver" >&2; exit 1; }
+    # Save the listing first: `lsinitrd | grep -q` trips pipefail (SIGPIPE).
+    lsinitrd "$moddir/initramfs.img" > /tmp/initramfs-list.txt
+    grep "plymouth" /tmp/initramfs-list.txt | grep -E "themes/|script\.so|plymouthd\.conf" | awk '{print "   " $NF}' || true
+    if ! grep -q "plymouth/themes/${THEME}/${THEME}.script" /tmp/initramfs-list.txt; then
+        echo "!! ${THEME} missing from initramfs for $kver" >&2
+        exit 1
+    fi
+    rm -f /tmp/initramfs-list.txt
 done
