@@ -69,10 +69,27 @@ for f in ordered:
         if gone:
             die(f"build artefacts missing for {f}: {gone}")
 
+# Errors that only mean "there is no running desktop session to poke": the
+# image build has no KWin/plasmashell/D-Bus session. The desktop-side
+# installer run performs these live steps for real.
+import re  # noqa: E402
+
+LIVE_SESSION_ONLY = re.compile(
+    r"live (unload|reload|load)|could not be (verified|loaded|reloaded|unloaded)"
+    r"|running KWin|log out and back in|D-?Bus|qdbus|plasmashell",
+    re.IGNORECASE,
+)
+
 print("== install phase")
 for f in ordered:
-    if not run_phase(f, "install"):
-        die(f"install failed: {f}")
+    before = len(errors)
+    if run_phase(f, "install"):
+        continue
+    new = [str(e) for e in errors[before:]]
+    if new and all(LIVE_SESSION_ONLY.search(e) for e in new):
+        print(f"   note: {f}: ignoring live-session-only errors in image build: {new}")
+        continue
+    die(f"install failed: {f}")
 
 print("== done; errors recorded:", len(errors))
 for e in errors:
