@@ -21,6 +21,8 @@ git -C "$SRC" checkout --quiet "$TAHOE_COMMIT"
 echo "==> Building and installing Tahoe system components"
 python3 -I "$HERE/system-install.py" "$SRC"
 
+bash "$HERE/bootsplash.sh" "$SRC"
+
 echo "==> Cleaning up"
 rm -rf "$SRC/build" /tmp/tahoe-home /tmp/tahoe-build
 chmod -R a+rX "$SRC"   # readable by the desktop-side installer run
