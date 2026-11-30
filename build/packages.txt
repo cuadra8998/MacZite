@@ -63,6 +63,7 @@ zstd
 
 # Also requested by the installer at desktop-install time
 librsvg2-tools
+plymouth-plugin-script
 plymouth-scripts
 python3-pillow
 
