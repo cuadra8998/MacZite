@@ -37,16 +37,29 @@ fi
 # Atomic Fedora (Bazzite): /home is a symlink to /var/home and the passwd
 # entry says /home/<user>. Tahoe's owned-assets code refuses any path that
 # goes through a symlink, so resolve the user's home to its real path.
-python3 - "$CHECKOUT/src/scripts/cli.py" <<'PY'
+#
+# The Plymouth boot splash is also turned off by default: on Bazzite the
+# initramfs is part of the image, so the installer's dracut rebuild into
+# /boot fails (and aborts the install before the layout is applied).
+python3 - "$CHECKOUT/src/scripts" <<'PY'
 import sys, pathlib
-p = pathlib.Path(sys.argv[1]); s = p.read_text()
-old = "user_home = pwd.getpwuid(sudo_uid).pw_dir"
-new = "user_home = os.path.realpath(pwd.getpwuid(sudo_uid).pw_dir)  # MacZite: /home is a symlink on atomic Fedora"
-if new not in s:
+root = pathlib.Path(sys.argv[1])
+patches = [
+    ("cli.py", "/home -> /var/home",
+     "user_home = pwd.getpwuid(sudo_uid).pw_dir",
+     "user_home = os.path.realpath(pwd.getpwuid(sudo_uid).pw_dir)  # MacZite: /home is a symlink on atomic Fedora"),
+    ("installer_choices.py", "no boot splash on Bazzite",
+     "nautilus_bookmarks=True, plymouth=True,",
+     "nautilus_bookmarks=True, plymouth=False,  # MacZite: initramfs lives in the image"),
+]
+for name, label, old, new in patches:
+    p = root / name; s = p.read_text()
+    if new in s:
+        continue
     if old not in s:
-        sys.exit("MacZite: could not apply the /var/home patch to cli.py")
+        sys.exit(f"MacZite: could not apply patch '{label}' to {name}")
     p.write_text(s.replace(old, new, 1))
-    print("==> Patched installer for /home -> /var/home")
+    print(f"==> Patched installer: {label}")
 PY
 HOME="$(realpath "$HOME")"
 export HOME
