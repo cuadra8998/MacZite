@@ -1,0 +1,82 @@
+# MacZite
+
+**The mac look, better gaming.**
+
+MacZite is [Bazzite](https://bazzite.gg) with the
+[macOS Tahoe Liquid KDE](https://github.com/lestercorderomurillo/macos-tahoe-liquid-kde)
+shell built in: the Liquid Glass dock, menu bar, Launchpad, Control Center,
+glass effects and macOS-style apps, on top of everything Bazzite gives you for
+gaming.
+
+> **Status: experimental.** Built and tested on one machine. Keep your previous
+> Bazzite deployment around (it stays in the boot menu after rebasing) so you
+> can always boot back.
+
+## Why a custom image?
+
+Bazzite is an image-based ("atomic") Fedora: `/usr` is read-only and every
+update replaces it. The Tahoe installer expects a regular distro where it can
+`dnf install` its dependencies and copy its compiled dock, menu and KWin
+effects into `/usr`, so it cannot run on stock Bazzite.
+
+MacZite moves those system parts into the image itself:
+
+| Where | What |
+| --- | --- |
+| **Image** (`Containerfile`, `build/`) | Tahoe's build and runtime packages, plus its compiled system components: Liquid dock and widgets, global menu, acrylic glass and rounded-corner KWin effects, Kvantum engine. |
+| **Your desktop** (`desktop-install.sh`) | The regular Tahoe installer for everything per-user: layout, themes, icons, fonts, Firefox, GTK, wallpapers. |
+
+Both sides use the same pinned Tahoe commit (`TAHOE_COMMIT` in the
+`Containerfile`).
+
+## Install
+
+1. **Rebase** to MacZite and reboot:
+
+   ```bash
+   rpm-ostree rebase ostree-unverified-registry:ghcr.io/cuadra8998/maczite:latest
+   systemctl reboot
+   ```
+
+2. **Run the desktop part** (it asks for your password once to unlock `/usr`
+   temporarily, then opens the Tahoe installer; choose **Express**):
+
+   ```bash
+   maczite-desktop-install
+   ```
+
+3. **Reboot** once the installer finishes.
+
+### Going back
+
+Pick the previous deployment in the boot menu, or rebase back to stock Bazzite:
+
+```bash
+rpm-ostree rebase ostree-image-signed:docker://ghcr.io/ublue-os/bazzite:stable
+```
+
+## Building locally
+
+```bash
+podman build -t localhost/maczite:latest .
+podman save --format oci-archive -o maczite.ociarchive localhost/maczite:latest
+rpm-ostree rebase ostree-unverified-image:oci-archive:$PWD/maczite.ociarchive
+```
+
+## Updates
+
+GitHub Actions rebuilds the image every day from the latest Bazzite
+(`.github/workflows/build.yml`), so `rpm-ostree upgrade` / Bazzite's
+automatic updates keep working once you are rebased onto the published image.
+
+To move to a newer Tahoe release, bump `TAHOE_COMMIT` in the `Containerfile`,
+then rerun `desktop-install.sh` after updating.
+
+## Credits
+
+- [Bazzite](https://github.com/ublue-os/bazzite) by Universal Blue
+- [macOS Tahoe Liquid KDE](https://github.com/lestercorderomurillo/macos-tahoe-liquid-kde)
+  by Lester Cordero Murillo (GPL-3.0); MacZite only builds and packages it.
+
+MacZite is an unofficial fan project, not affiliated with Apple, Universal
+Blue or the Tahoe Liquid KDE project.

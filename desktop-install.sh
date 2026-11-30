@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Run the Tahoe installer's per-user part on a machine booted into the
+# bazzite-tahoe image.
+#
+# The image already contains Tahoe's /usr components. The installer still
+# copies those files into /usr itself, so /usr is unlocked with a *temporary*
+# overlay first (rpm-ostree usroverlay): those copies are discarded at the
+# next reboot, leaving the identical files baked into the image.
+set -euo pipefail
+
+IMAGE_SRC=/usr/share/mac-tahoe-liquid-kde-src
+CHECKOUT="$HOME/macos-tahoe-liquid-kde"
+
+if [[ ! -d "$IMAGE_SRC" ]]; then
+    echo "This system is not running the bazzite-tahoe image ($IMAGE_SRC missing)." >&2
+    exit 1
+fi
+
+image_commit=$(git -C "$IMAGE_SRC" rev-parse HEAD)
+if [[ -d "$CHECKOUT/.git" ]]; then
+    have=$(git -C "$CHECKOUT" rev-parse HEAD)
+    if [[ "$have" != "$image_commit" ]]; then
+        echo "==> Updating $CHECKOUT to the image's Tahoe version (${image_commit:0:7})"
+        git -C "$CHECKOUT" fetch --quiet "$IMAGE_SRC" "$image_commit"
+        git -C "$CHECKOUT" checkout --quiet "$image_commit"
+    fi
+else
+    echo "==> Copying Tahoe ${image_commit:0:7} to $CHECKOUT"
+    cp -a "$IMAGE_SRC" "$CHECKOUT"
+fi
+
+if ! findmnt -n /usr -o OPTIONS | grep -q '\brw\b'; then
+    echo "==> Temporarily unlocking /usr until the next reboot (needs your password)"
+    sudo rpm-ostree usroverlay
+fi
+
+echo "==> Starting the Tahoe installer (choose Express)"
+cd "$CHECKOUT"
+export MAC_TAHOE_NO_UPDATE_CHECK=true
+./installer "$@"
+
+echo
+echo "Done. Reboot when the installer finishes: the temporary /usr overlay is"
+echo "dropped and the image's own copy of the components takes over."

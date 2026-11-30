@@ -1,0 +1,52 @@
+name: Build MacZite
+
+on:
+  schedule:
+    - cron: "20 7 * * *"   # daily, after Bazzite's own builds
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space (Bazzite is a large image)
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Build image
+        run: |
+          podman build --pull=newer \
+            -t maczite:latest \
+            -t "maczite:$(date -u +%Y%m%d)" .
+
+      - name: Push to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          owner="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+          echo "$REGISTRY_PASSWORD" | podman login ghcr.io -u "$REGISTRY_USER" --password-stdin
+          for tag in latest "$(date -u +%Y%m%d)"; do
+            podman push "maczite:$tag" "ghcr.io/$owner/maczite:$tag"
+          done
