@@ -61,6 +61,11 @@ wayland-devel
 xdg-desktop-portal-gtk
 zstd
 
+# Also requested by the installer at desktop-install time
+librsvg2-tools
+plymouth-scripts
+python3-pillow
+
 # The installer itself
 git
 python3-pyqt6

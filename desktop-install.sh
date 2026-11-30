@@ -34,6 +34,23 @@ else
     git -C "$CHECKOUT" checkout --quiet "$image_commit"
 fi
 
+# Atomic Fedora (Bazzite): /home is a symlink to /var/home and the passwd
+# entry says /home/<user>. Tahoe's owned-assets code refuses any path that
+# goes through a symlink, so resolve the user's home to its real path.
+python3 - "$CHECKOUT/src/scripts/cli.py" <<'PY'
+import sys, pathlib
+p = pathlib.Path(sys.argv[1]); s = p.read_text()
+old = "user_home = pwd.getpwuid(sudo_uid).pw_dir"
+new = "user_home = os.path.realpath(pwd.getpwuid(sudo_uid).pw_dir)  # MacZite: /home is a symlink on atomic Fedora"
+if new not in s:
+    if old not in s:
+        sys.exit("MacZite: could not apply the /var/home patch to cli.py")
+    p.write_text(s.replace(old, new, 1))
+    print("==> Patched installer for /home -> /var/home")
+PY
+HOME="$(realpath "$HOME")"
+export HOME
+
 if ! findmnt -n /usr -o OPTIONS | grep -q '\brw\b'; then
     echo "==> Temporarily unlocking /usr until the next reboot (needs your password)"
     sudo rpm-ostree usroverlay
