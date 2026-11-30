@@ -28,8 +28,10 @@ if [[ -d "$CHECKOUT/.git" ]]; then
         git -C "$CHECKOUT" checkout --quiet "$image_commit"
     fi
 else
-    echo "==> Copying Tahoe ${image_commit:0:7} to $CHECKOUT"
-    cp -a "$IMAGE_SRC" "$CHECKOUT"
+    repo_url=$(img_git -C "$IMAGE_SRC" remote get-url origin)
+    echo "==> Cloning Tahoe ${image_commit:0:7} to $CHECKOUT"
+    git clone --quiet --filter=blob:none --no-checkout "$repo_url" "$CHECKOUT"
+    git -C "$CHECKOUT" checkout --quiet "$image_commit"
 fi
 
 if ! findmnt -n /usr -o OPTIONS | grep -q '\brw\b'; then

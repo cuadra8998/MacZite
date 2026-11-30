@@ -23,5 +23,6 @@ python3 -I "$HERE/system-install.py" "$SRC"
 
 echo "==> Cleaning up"
 rm -rf "$SRC/build" /tmp/tahoe-home /tmp/tahoe-build
+chmod -R a+rX "$SRC"   # readable by the desktop-side installer run
 dnf5 clean all
 rm -rf /var/cache/* /var/log/* /var/tmp/* /tmp/tahoe-image-build
