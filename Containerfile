@@ -17,8 +17,10 @@ ARG TAHOE_COMMIT=3875c00f5403916d7ea1b032335d119d72c42f10
 
 COPY desktop-install.sh /usr/bin/maczite-desktop-install
 COPY build/ /tmp/tahoe-image-build/
-RUN bash /tmp/tahoe-image-build/build.sh "${TAHOE_REPO}" "${TAHOE_COMMIT}" && \
-    ostree container commit
+RUN bash /tmp/tahoe-image-build/build.sh "${TAHOE_REPO}" "${TAHOE_COMMIT}"
+
+# Sanity-check the result as a bootable bootc/ostree image.
+RUN bootc container lint
 
 LABEL org.opencontainers.image.title="MacZite" \
       org.opencontainers.image.description="The mac look, better gaming. Bazzite with macOS Tahoe Liquid KDE built in."
