@@ -57,6 +57,11 @@ RENAME=/usr/share/maczite/rename-apps.sh
 echo "==> Showing apps under their macOS names"
 bash "$RENAME" || true
 
+FONTS=/usr/share/maczite/font-rendering.sh
+[[ -f "$FONTS" ]] || FONTS="$(dirname "$(realpath "$0")")/desktop/font-rendering.sh"
+echo "==> Rendering text like macOS (grayscale, unhinted)"
+bash "$FONTS" || true
+
 if [[ -f /usr/lib64/qt6/plugins/kwin/effects/plugins/maczite_genie.so ]]; then
     echo "==> Using the MacZite Genie minimize effect"
     kwriteconfig6 --file kwinrc --group Plugins --key magiclampEnabled false

@@ -62,8 +62,29 @@ PATCHES = [
 ]
 
 
+OVERRIDES = pathlib.Path(__file__).resolve().parent / "tahoe-overrides"
+
+
+def apply_overrides(root: pathlib.Path) -> None:
+    """Copy MacZite's replacement files (tahoe-overrides/, laid out like
+    Tahoe's src/) over the checkout, for changes too large for a snippet."""
+    if not OVERRIDES.is_dir():
+        return
+    for source in sorted(OVERRIDES.rglob("*")):
+        if not source.is_file():
+            continue
+        target = root / source.relative_to(OVERRIDES)
+        data = source.read_bytes()
+        if target.is_file() and target.read_bytes() == data:
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        print(f"==> Replaced: {source.relative_to(OVERRIDES)}")
+
+
 def main() -> int:
     root = pathlib.Path(sys.argv[1])
+    apply_overrides(root)
     for name, label, old, new in PATCHES:
         path = root / name
         text = path.read_text()
