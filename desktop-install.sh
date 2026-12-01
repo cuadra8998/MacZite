@@ -83,6 +83,15 @@ cd "$CHECKOUT"
 export MAC_TAHOE_NO_UPDATE_CHECK=true
 ./installer "$@"
 
+# MacZite's own touches on top of Tahoe.
+if [[ -f /usr/lib64/qt6/plugins/kwin/effects/plugins/maczite_genie.so ]]; then
+    echo "==> Using the MacZite Genie minimize effect"
+    kwriteconfig6 --file kwinrc --group Plugins --key magiclampEnabled false
+    kwriteconfig6 --file kwinrc --group Plugins --key squashEnabled false
+    kwriteconfig6 --file kwinrc --group Plugins --key maczite_genieEnabled true
+    dbus-send --session --type=method_call --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure || true
+fi
+
 echo
 echo "Done. Reboot when the installer finishes: the temporary /usr overlay is"
 echo "dropped and the image's own copy of the components takes over."
