@@ -13,7 +13,9 @@ PlasmaCore.Dialog {
 	property Item dockAnchor
 	readonly property NativeGlass.GlassSettings glassSettings: NativeGlass.GlassSettings {
 		component: "apps"
-		window: root
+		// Spotlight's frameless window must not get the Launchpad frame
+		// material: it outlines the whole (invisible) window.
+		window: root.spotlight ? null : root
 		frameSource: main.goldenGateEdition ? "dialogs/launcher-apps" : ""
 	}
 
@@ -21,13 +23,88 @@ PlasmaCore.Dialog {
 	type: PlasmaCore.Dialog.AppletPopup
 	flags: Qt.WindowStaysOnTopHint
 
-	// MacZite: while Spotlight is idle the panel shrinks to an invisible
-	// point that only anchors the search capsule above it.
-	readonly property bool collapsed: !!main && main.spotlightIdle
-	readonly property int fullWidth: Math.round(fs.implicitWidth + dialogSvg.margins.left + dialogSvg.margins.right)
-	readonly property int fullHeight: Math.round(fs.implicitHeight + dialogSvg.margins.top + dialogSvg.margins.bottom)
-	backgroundHints: collapsed ? PlasmaCore.Dialog.NoBackground : PlasmaCore.Dialog.StandardBackground
-	onCollapsedChanged: Qt.callLater(syncSize)
+	// MacZite: macOS Tahoe Spotlight. The window has no frame; its glass is a
+	// set of animated shapes (capsule + four scope circles) that pinch apart
+	// when it opens and flow back into one panel for results.
+	readonly property bool spotlight: floatingSearch
+	backgroundHints: spotlight ? PlasmaCore.Dialog.NoBackground : PlasmaCore.Dialog.StandardBackground
+	readonly property real capsuleHeight: 50
+	readonly property real scopeSize: 50
+	readonly property real scopeGap: 10
+	readonly property real panelRadius: 26
+	readonly property var scopes: [
+		{ scope: "apps", icon: Qt.resolvedUrl("icons/AppsIcon.svg"), tip: i18n("Apps") },
+		{ scope: "files", icon: "folder-symbolic", tip: i18n("Files") },
+		{ scope: "actions", icon: "system-run-symbolic", tip: i18n("Actions") },
+		{ scope: "clipboard", icon: Qt.resolvedUrl("icons/ClipboardIcon.svg"), tip: i18n("Clipboard") },
+	]
+	readonly property real spotlightWidth: fs.implicitWidth
+	readonly property real capsuleRest: spotlightWidth - scopes.length * (scopeSize + scopeGap)
+	// bloom: 0 = one wide capsule, 1 = capsule and separate circles.
+	property real bloom: 1
+	NumberAnimation on bloom { id: bloomAnimation; running: false; from: 0; to: 1; duration: 720 }
+	// morph: 0 = idle capsule, 1 = results panel.
+	property real morph: spotlight && main && !main.spotlightIdle ? 1 : 0
+	Behavior on morph { NumberAnimation { duration: 380; easing.type: Easing.InOutCubic } }
+	readonly property real spotlightReveal: Math.max(0, Math.min(1, (morph - 0.55) / 0.45))
+
+	function clamp01(t) { return Math.max(0, Math.min(1, t)); }
+	function outBack(t) { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
+	function outCubic(t) { return 1 - Math.pow(1 - t, 3); }
+	// Where the capsule's right end sits and how far each circle has emerged.
+	readonly property real merge: clamp01(morph / 0.45)
+	readonly property real capsuleRight: {
+		const bloomed = spotlightWidth + (capsuleRest - spotlightWidth) * outBack(clamp01(bloom / 0.55));
+		return bloomed + (spotlightWidth - bloomed) * outCubic(merge);
+	}
+	function scopeProgress(i) {
+		return outBack(clamp01((bloom - 0.2 - i * 0.09) / 0.5)) * (1 - outCubic(merge));
+	}
+	function scopeRect(i) {
+		const t = scopeProgress(i);
+		const size = scopeSize * (0.5 + 0.5 * Math.min(1.08, t));
+		const home = capsuleRest + scopeGap + i * (scopeSize + scopeGap) + scopeSize / 2;
+		const tucked = capsuleRight - size / 2 - 4;
+		const cx = tucked + (home - tucked) * t;
+		return Qt.rect(cx - size / 2, (capsuleHeight - size) / 2, size, size);
+	}
+	// Glass islands must be exact rounded rectangles, so touching shapes are
+	// joined into one stretched capsule - that join is the liquid "pinch".
+	readonly property var glassSurfaces: {
+		if (!spotlight) return [];
+		const grow = outCubic(clamp01((morph - 0.35) / 0.65));
+		if (grow > 0) {
+			const h = Math.round(capsuleHeight + (fs.implicitHeight - capsuleHeight) * grow);
+			const r = capsuleHeight / 2 + (panelRadius - capsuleHeight / 2) * grow;
+			return [{ x: 0, y: 0, width: Math.round(spotlightWidth), height: h, radius: Math.min(r, h / 2) }];
+		}
+		const parts = [Qt.rect(0, 0, capsuleRight, capsuleHeight)];
+		for (let i = 0; i < scopes.length; ++i) parts.push(scopeRect(i));
+		parts.sort((a, b) => a.x - b.x);
+		const joined = [];
+		for (const p of parts) {
+			const last = joined[joined.length - 1];
+			if (last && p.x <= last.x + last.width + 3) {
+				const x = Math.min(last.x, p.x), y = Math.min(last.y, p.y);
+				const right = Math.max(last.x + last.width, p.x + p.width);
+				const bottom = Math.max(last.y + last.height, p.y + p.height);
+				joined[joined.length - 1] = Qt.rect(x, y, right - x, bottom - y);
+			} else {
+				joined.push(p);
+			}
+		}
+		return joined.filter(r => r.width >= 2 && r.height >= 2).map(r => {
+			const x = Math.round(r.x), y = Math.round(r.y);
+			const w = Math.round(r.x + r.width) - x;
+			let h = Math.round(r.y + r.height) - y;
+			if (h % 2) h += 1;
+			return { x: x, y: y, width: Math.max(w, h), height: h, radius: h / 2 };
+		});
+	}
+	readonly property NativeGlass.ControlGlass spotlightGlass: NativeGlass.ControlGlass {
+		window: root.spotlight ? root : null
+		surfaces: root.glassSurfaces
+	}
 
 	location: Plasmoid.configuration.floating || Plasmoid.configuration.launcherPosition == 2 ? "Floating" : Plasmoid.location
 	hideOnWindowDeactivate: false
@@ -51,10 +128,10 @@ PlasmaCore.Dialog {
 	function syncSize() {
 		// Dialog writes compositor geometry back into mainItem. Apply the
 		// requested size after the preset bindings have settled.
-		fs.width = collapsed ? 1 : fs.implicitWidth;
-		fs.height = collapsed ? 1 : fs.implicitHeight;
-		width = collapsed ? 1 : Math.round(fs.implicitWidth + margins.left + margins.right);
-		height = collapsed ? 1 : Math.round(fs.implicitHeight + margins.top + margins.bottom);
+		width = Math.round(fs.implicitWidth + margins.left + margins.right);
+		height = Math.round(fs.implicitHeight + margins.top + margins.bottom);
+		fs.width = fs.implicitWidth;
+		fs.height = fs.implicitHeight;
 		reposition();
 	}
 
@@ -62,8 +139,14 @@ PlasmaCore.Dialog {
 		if (!parent || !main) {
 			return;
 		}
-		var pos = popupPosition(fullWidth, fullHeight);
-		x = collapsed ? Math.round(pos.x + fullWidth / 2) : pos.x;
+		if (spotlight) {
+			const screen = kicker.screenGeometry;
+			x = Math.round(screen.x + (screen.width - width) / 2);
+			y = Math.round(screen.y + screen.height * 0.2);
+			return;
+		}
+		var pos = popupPosition(width, height);
+		x = pos.x;
 		y = pos.y;
 	}
 
@@ -98,6 +181,10 @@ PlasmaCore.Dialog {
 			main.closeSearchPopup();
 			reset();
 		} else {
+			if (spotlight) {
+				bloom = 0;
+				bloomAnimation.restart();
+			}
 			syncSize();
 			requestActivate();
 			Qt.callLater(main.focusSearch);
@@ -106,11 +193,11 @@ PlasmaCore.Dialog {
 
 	onHeightChanged: {
 		reposition();
-		if (height !== (collapsed ? 1 : Math.round(fs.implicitHeight + margins.top + margins.bottom))) Qt.callLater(syncSize);
+		if (height !== Math.round(fs.implicitHeight + margins.top + margins.bottom)) Qt.callLater(syncSize);
 	}
 	onWidthChanged: {
 		reposition();
-		if (width !== (collapsed ? 1 : Math.round(fs.implicitWidth + margins.left + margins.right))) Qt.callLater(syncSize);
+		if (width !== Math.round(fs.implicitWidth + margins.left + margins.right)) Qt.callLater(syncSize);
 	}
 
 	function toggle() {
@@ -194,11 +281,10 @@ PlasmaCore.Dialog {
 				+ root.cellSizeHeight * root.rows + 37 - root.margins.top - root.margins.bottom
 		// Let Dialog follow the content size. Equal, changing min/max hints
 		// can leave Wayland constrained to the previous preset's configure.
-		width: root.collapsed ? 1 : implicitWidth
-		height: root.collapsed ? 1 : implicitHeight
-		clip: root.collapsed
-		onWidthChanged: if (width !== (root.collapsed ? 1 : implicitWidth)) Qt.callLater(root.syncSize)
-		onHeightChanged: if (height !== (root.collapsed ? 1 : implicitHeight)) Qt.callLater(root.syncSize)
+		width: implicitWidth
+		height: implicitHeight
+		onWidthChanged: if (width !== implicitWidth) Qt.callLater(root.syncSize)
+		onHeightChanged: if (height !== implicitHeight) Qt.callLater(root.syncSize)
 		onImplicitWidthChanged: Qt.callLater(root.syncSize)
 		onImplicitHeightChanged: Qt.callLater(root.syncSize)
 		Component.onCompleted: Qt.callLater(root.syncSize)
@@ -208,18 +294,56 @@ PlasmaCore.Dialog {
 
 		Item {
 			id: mainItem
-			x: - dialogSvg.margins.left
-			y: - dialogSvg.margins.top
-			visible: !root.collapsed
-			width: fs.implicitWidth + dialogSvg.margins.left + dialogSvg.margins.right
-			height: fs.implicitHeight + dialogSvg.margins.top + dialogSvg.margins.bottom
+			x: root.spotlight ? 0 : - dialogSvg.margins.left
+			y: root.spotlight ? 0 : - dialogSvg.margins.top
+			width: parent.width + dialogSvg.margins.left + dialogSvg.margins.right
+			height: parent.height + dialogSvg.margins.top + dialogSvg.margins.bottom
 
 			MainView {
 				id: main
 				width: mainItem.width - fs.innerPadding
 				height: mainItem.height - fs.innerPadding * (main.tahoeStyle ? 1 : 2)
 				x: fs.innerPadding
-				y: main.tahoeStyle ? 8 : fs.innerPadding
+				y: root.spotlight ? 0 : main.tahoeStyle ? 8 : fs.innerPadding
+			}
+
+			// Spotlight's scope circles: Apps, Files, Actions, Clipboard.
+			Repeater {
+				model: root.spotlight ? root.scopes : []
+				delegate: Item {
+					id: scopeButton
+					required property var modelData
+					required property int index
+					readonly property rect box: root.scopeRect(index)
+					readonly property bool active: modelData.scope === "clipboard" ? main.clipboardMode
+						: !main.clipboardMode && main.spotlightScope === modelData.scope
+					x: box.x; y: box.y; width: box.width; height: box.height
+					opacity: root.clamp01(root.scopeProgress(index))
+					visible: opacity > 0.01
+					Rectangle {
+						anchors.fill: parent
+						radius: width / 2
+						color: scopeButton.active ? Qt.rgba(main.textColor.r, main.textColor.g, main.textColor.b, 0.22)
+							: scopeHover.hovered ? Qt.rgba(main.textColor.r, main.textColor.g, main.textColor.b, 0.1) : "transparent"
+						Behavior on color { ColorAnimation { duration: 120 } }
+					}
+					Kirigami.Icon {
+						anchors.centerIn: parent
+						width: Math.round(parent.width * 0.4)
+						height: width
+						source: scopeButton.modelData.icon
+						isMask: true
+						color: main.textColor
+					}
+					HoverHandler {
+						id: scopeHover
+						cursorShape: Qt.PointingHandCursor
+						onHoveredChanged: main.hoveredScope = hovered ? scopeButton.modelData.scope : ""
+					}
+					TapHandler { onTapped: main.setSpotlightScope(scopeButton.modelData.scope) }
+					Accessible.role: Accessible.Button
+					Accessible.name: modelData.tip
+				}
 			}
 		}
 

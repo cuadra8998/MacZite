@@ -29,13 +29,13 @@ RowLayout {
     Kirigami.Icon {
         id: searchIcon
         opacity: main.clipboardMode ? 0.68 : 1
-        scale: !searchFieldBar.detachedWindow && !main.clipboardMode ? 1.15 : 1
+        scale: !searchFieldBar.detachedWindow && !main.clipboardMode && !main.spotlight ? 1.15 : 1
         Layout.leftMargin: !searchFieldBar.detachedWindow ? 1 : 0
         Layout.rightMargin: 0
-        Layout.preferredWidth: searchFieldBar.detachedWindow ? Kirigami.Units.gridUnit * 2 : 38
+        Layout.preferredWidth: searchFieldBar.detachedWindow ? Kirigami.Units.gridUnit * 2 : main.spotlight ? 26 : 38
         Layout.preferredHeight: Layout.preferredWidth
         source: main.clipboardMode ? Qt.resolvedUrl('icons/ClipboardIcon.svg')
-            : !searchFieldBar.detachedWindow || main.spotlightScope === "apps" ? Qt.resolvedUrl('icons/AppsIcon.svg')
+            : !main.spotlight || main.spotlightScope === "apps" ? Qt.resolvedUrl('icons/AppsIcon.svg')
             : main.spotlightScope === "files" ? "folder-symbolic"
             : main.spotlightScope === "actions" ? "system-run-symbolic"
             : "system-search-symbolic"
@@ -49,7 +49,7 @@ RowLayout {
         Layout.fillWidth: true
         Layout.leftMargin: !searchFieldBar.detachedWindow ? -2 : 0
         font.family: !searchFieldBar.detachedWindow ? "SF Pro Display" : Kirigami.Theme.defaultFont.family
-        font.pointSize: main.textSize * (2)
+        font.pointSize: main.textSize * (main.spotlight ? 1.6 : 2)
         font.weight: Kirigami.Theme.defaultFont.weight
         font.letterSpacing: !searchFieldBar.detachedWindow ? -0.55 : 0
         color: searchFieldBar.textColor
@@ -72,10 +72,14 @@ RowLayout {
                     textField.text = main.searchText;
             }
         }
-        placeholderText: main.clipboardMode ? i18n("Clipboard") : !searchFieldBar.detachedWindow ? i18n("Applications")
-            : main.spotlightScope === "apps" ? i18n("Search Apps")
-            : main.spotlightScope === "files" ? i18n("Search Files")
-            : main.spotlightScope === "actions" ? i18n("Search Actions")
+        // Spotlight names the scope under the pointer, like macOS.
+        readonly property string scopeHint: main.hoveredScope || main.spotlightScope
+        placeholderText: main.clipboardMode && !main.hoveredScope ? i18n("Clipboard")
+            : !main.spotlight ? (!searchFieldBar.detachedWindow ? i18n("Applications") : i18n("Apps"))
+            : scopeHint === "apps" ? i18n("Applications")
+            : scopeHint === "files" ? i18n("Files")
+            : scopeHint === "actions" ? i18n("Actions")
+            : scopeHint === "clipboard" ? i18n("Clipboard")
             : i18n("Spotlight Search")
         placeholderTextColor: searchFieldBar.dimmedTextColor
         background: Rectangle{
@@ -106,7 +110,7 @@ RowLayout {
                     clear();
                 } else if (main.clipboardMode) {
                     main.showClipboard(false);
-                } else if (searchFieldBar.detachedWindow && main.spotlightScope !== "") {
+                } else if (main.spotlight && main.spotlightScope !== "") {
                     main.spotlightScope = "";
                 } else {
                     root.toggle()
@@ -116,54 +120,9 @@ RowLayout {
         }
     }
 
-    // MacZite: Spotlight's scope buttons - Apps, Files, Actions, Clipboard.
-    Row {
-        visible: searchFieldBar.detachedWindow
-        Layout.alignment: Qt.AlignVCenter
-        // Keep clear of the capsule's curved, refracting end.
-        Layout.rightMargin: Math.round(searchFieldBar.height * 0.24)
-        spacing: 8
-        Repeater {
-            model: [
-                { scope: "apps", icon: Qt.resolvedUrl('icons/AppsIcon.svg'), tip: i18n("Apps") },
-                { scope: "files", icon: "folder-symbolic", tip: i18n("Files") },
-                { scope: "actions", icon: "system-run-symbolic", tip: i18n("Actions") },
-                { scope: "clipboard", icon: Qt.resolvedUrl('icons/ClipboardIcon.svg'), tip: i18n("Clipboard") },
-            ]
-            delegate: Rectangle {
-                id: scopeButton
-                required property var modelData
-                readonly property bool active: modelData.scope === "clipboard" ? main.clipboardMode
-                    : !main.clipboardMode && main.spotlightScope === modelData.scope
-                width: 34
-                height: 34
-                radius: 17
-                color: active ? Qt.rgba(searchFieldBar.textColor.r, searchFieldBar.textColor.g, searchFieldBar.textColor.b, 0.26)
-                    : scopeHover.hovered ? Qt.rgba(searchFieldBar.textColor.r, searchFieldBar.textColor.g, searchFieldBar.textColor.b, 0.16)
-                    : Qt.rgba(searchFieldBar.textColor.r, searchFieldBar.textColor.g, searchFieldBar.textColor.b, 0.08)
-                Behavior on color { ColorAnimation { duration: 120 } }
-                Accessible.role: Accessible.Button
-                Accessible.name: modelData.tip
-                Kirigami.Icon {
-                    anchors.centerIn: parent
-                    width: 17
-                    height: 17
-                    source: scopeButton.modelData.icon
-                    isMask: true
-                    color: searchFieldBar.textColor
-                }
-                HoverHandler { id: scopeHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: main.setSpotlightScope(scopeButton.modelData.scope) }
-                ToolTip.visible: scopeHover.hovered
-                ToolTip.delay: 600
-                ToolTip.text: modelData.tip
-            }
-        }
-    }
-
     MenuButton {
         id: menuButton
-        visible: !searchFieldBar.detachedWindow
+        visible: !main.spotlight
         foregroundColor: searchFieldBar.textColor
         Layout.alignment: Qt.AlignVCenter
         Layout.rightMargin: !searchFieldBar.detachedWindow ? -3.5 : 0

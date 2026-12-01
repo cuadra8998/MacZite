@@ -38,12 +38,14 @@ Item {
 	readonly property bool searching: searchText !== ""
 	readonly property var searchBar: detachedSearch ? detachedSearchBar : inlineSearchBar
 	onSearchTextChanged: runnerModel.query = clipboardMode ? "" : searchText
-	readonly property bool detachedSearch: root.floatingSearch
-	// MacZite: macOS Spotlight. The search capsule opens on its own and the
-	// panel below it appears only for results, Apps or Clipboard.
+	// MacZite: Spotlight keeps its search field inside its own glass window,
+	// so Tahoe's separate search capsule popup is never used.
+	readonly property bool detachedSearch: false
+	readonly property bool spotlight: root.spotlight
 	// spotlightScope: "" (everything), "apps", "files" or "actions".
 	property string spotlightScope: ""
-	readonly property bool spotlightIdle: detachedSearch && !searching && !clipboardMode && spotlightScope !== "apps"
+	property string hoveredScope: ""
+	readonly property bool spotlightIdle: spotlight && !searching && !clipboardMode && spotlightScope !== "apps"
 	readonly property var scopeRunners: ({
 		"apps": ["krunner_services"],
 		"files": ["baloosearch", "krunner_recentdocuments", "krunner_placesrunner", "locations"],
@@ -67,8 +69,9 @@ Item {
 		if (clipboardMode) showClipboard(false);
 		spotlightScope = spotlightScope === scope ? "" : scope;
 	}
+	readonly property real bodyOpacity: spotlight ? root.spotlightReveal : 1
 	readonly property bool tahoeStyle: true // Both entry points use the current Apps grid.
-	readonly property real inlineSearchHeight: 40
+	readonly property real inlineSearchHeight: spotlight ? root.capsuleHeight : 40
 	readonly property real searchPopupHeight: searchPopup.height
 	readonly property real searchPopupGap: Kirigami.Units.gridUnit * 0.75
 	readonly property real categoryHeight: 30
@@ -140,7 +143,7 @@ Item {
 		}
 		// PopupPlasmaWindow stays open by default. Its hideOnWindowDeactivate
 		// property only exists in Plasma 6.7+; our focus group handles dismissal.
-		readonly property int requestedWidth: Math.round(root.fullWidth * 0.617)
+		readonly property int requestedWidth: Math.round(root.width * 0.617)
 		readonly property int requestedHeight: Math.round(Kirigami.Units.iconSizes.huge * 1.625)
 		function syncSize() {
 			width = requestedWidth;
@@ -258,7 +261,7 @@ Item {
 	}
 	function reset(){
 		spotlightScope = ""
-		clipboardMode = false
+		if (spotlight) clipboardMode = false
 		searchBar.textField.clear()
 		appList.reset()
 	}
@@ -278,7 +281,7 @@ Item {
 			Layout.fillWidth: true
 			Layout.preferredHeight: main.inlineSearchHeight
 			Layout.maximumHeight: Layout.preferredHeight
-			Layout.rightMargin: fs.innerPadding
+			Layout.rightMargin: main.spotlight ? Math.max(fs.innerPadding, root.spotlightWidth - root.capsuleRight + 6) : fs.innerPadding
 
 			SearchBar {
 				id: inlineSearchBar
@@ -292,8 +295,9 @@ Item {
 			visible: !main.detachedSearch
 			Layout.fillWidth: true
 			Layout.rightMargin: fs.innerPadding
-			Layout.topMargin: 6
+			Layout.topMargin: main.spotlight ? 0 : 6
 			Layout.bottomMargin: 6
+			opacity: main.bodyOpacity
 			height: 1.5
 			color: main.contrastBgColor
 		}
@@ -302,6 +306,9 @@ Item {
 			Layout.fillWidth: true
 			Layout.fillHeight: true
 			clip: true
+			// Fade only: hiding it would let the layout re-centre the search row.
+			opacity: main.bodyOpacity
+			enabled: main.bodyOpacity > 0.5
 
 			Item {
 				anchors.fill: parent
