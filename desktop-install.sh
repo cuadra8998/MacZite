@@ -62,6 +62,11 @@ FONTS=/usr/share/maczite/font-rendering.sh
 echo "==> Rendering text like macOS (grayscale, unhinted)"
 bash "$FONTS" || true
 
+SPOT=/usr/share/maczite/add-spotlight.sh
+[[ -f "$SPOT" ]] || SPOT="$(dirname "$(realpath "$0")")/desktop/add-spotlight.sh"
+echo "==> Adding Spotlight to the menu bar"
+bash "$SPOT" || true
+
 if [[ -f /usr/lib64/qt6/plugins/kwin/effects/plugins/maczite_genie.so ]]; then
     echo "==> Using the MacZite Genie minimize effect"
     kwriteconfig6 --file kwinrc --group Plugins --key magiclampEnabled false

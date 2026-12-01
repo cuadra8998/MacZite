@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [ { "Name": "MacZite" } ],
+        "Category": "Utilities",
+        "Description": "Spotlight search icon for the menu bar",
+        "Icon": "search",
+        "Id": "org.maczite.spotlight",
+        "License": "GPL-3.0",
+        "Name": "Spotlight",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
