@@ -67,6 +67,13 @@ SPOT=/usr/share/maczite/add-spotlight.sh
 echo "==> Adding Spotlight to the menu bar"
 bash "$SPOT" || true
 
+# The MacZite Dock replaces Tahoe's Plasma dock panel (when it's installed).
+if command -v maczite-dock >/dev/null; then
+    HANDOVER=/usr/share/maczite/dock-handover.sh
+    [[ -f "$HANDOVER" ]] || HANDOVER="$(dirname "$(realpath "$0")")/desktop/dock-handover.sh"
+    bash "$HANDOVER" || true
+fi
+
 if [[ -f /usr/lib64/qt6/plugins/kwin/effects/plugins/maczite_genie.so ]]; then
     echo "==> Using the MacZite Genie minimize effect"
     kwriteconfig6 --file kwinrc --group Plugins --key magiclampEnabled false

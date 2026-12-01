@@ -20,6 +20,7 @@ COPY desktop/ /usr/share/maczite/
 COPY desktop/maczite-rename-apps.desktop /etc/xdg/autostart/maczite-rename-apps.desktop
 COPY build/ /tmp/tahoe-image-build/
 COPY effects/ /tmp/tahoe-image-build/effects/
+COPY apps/ /tmp/tahoe-image-build/apps/
 RUN bash /tmp/tahoe-image-build/build.sh "${TAHOE_REPO}" "${TAHOE_COMMIT}"
 
 # Sanity-check the result as a bootable bootc/ostree image.

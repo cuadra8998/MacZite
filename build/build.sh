@@ -35,8 +35,18 @@ cmake --build /tmp/maczite-genie-build -j"$(nproc)"
 cmake --install /tmp/maczite-genie-build
 test -f /usr/lib64/qt6/plugins/kwin/effects/plugins/maczite_genie.so
 
+for app in dock system-settings; do
+    echo "==> Building MacZite ${app}"
+    cmake -S "$HERE/apps/${app}" -B "/tmp/maczite-${app}-build" \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+    cmake --build "/tmp/maczite-${app}-build" -j"$(nproc)"
+    cmake --install "/tmp/maczite-${app}-build"
+done
+test -x /usr/bin/maczite-dock && test -x /usr/bin/maczite-system-settings
+test -f /etc/xdg/autostart/org.maczite.Dock.desktop
+
 echo "==> Cleaning up"
-rm -rf "$SRC/build" /tmp/tahoe-home /tmp/tahoe-build /tmp/maczite-genie-build
+rm -rf "$SRC/build" /tmp/tahoe-home /tmp/tahoe-build /tmp/maczite-*-build
 chmod -R a+rX "$SRC"   # readable by the desktop-side installer run
 dnf5 clean all
 rm -rf /var/cache/* /var/log/* /var/tmp/* /tmp/tahoe-image-build

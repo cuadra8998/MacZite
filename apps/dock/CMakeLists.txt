@@ -19,4 +19,4 @@ install(TARGETS maczite-dock RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES sounds/dock-poof.wav DESTINATION ${CMAKE_INSTALL_DATADIR}/maczite/sounds)
 install(FILES org.maczite.Dock.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 # Starts with the session (the image installs it under /etc/xdg/autostart).
-install(FILES maczite-dock-autostart.desktop DESTINATION ${CMAKE_INSTALL_SYSCONFDIR}/xdg/autostart RENAME org.maczite.Dock.desktop)
+install(FILES maczite-dock-autostart.desktop DESTINATION ${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/autostart RENAME org.maczite.Dock.desktop)

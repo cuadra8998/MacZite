@@ -76,18 +76,22 @@ PlasmoidItem {
     readonly property bool usesAppsPin: NativeLauncher.DockMetrics.cells.some(cell =>
         cell.taskManager && cell.panelWindow && cell.panelWindow === dockCell.panelWindow
         && cell.applet.hasAppsPin)
-    Plasmoid.status: usesAppsPin ? PlasmaCore.Types.HiddenStatus
+    // MacZite: with the MacZite Dock, this applet lives invisibly in the menu
+    // bar and only provides Launchpad and Spotlight.
+    readonly property bool inMenuBar: Plasmoid.location === PlasmaCore.Types.TopEdge
+    readonly property bool hideButton: usesAppsPin || inMenuBar
+    Plasmoid.status: hideButton ? PlasmaCore.Types.HiddenStatus
         : appsWindow?.visible ? PlasmaCore.Types.RequiresAttentionStatus : PlasmaCore.Types.PassiveStatus
     Plasmoid.onActivated: toggleDockApps()
     Plasmoid.constraintHints: Plasmoid.CanFillArea
     Layout.fillWidth: dockCell.active
     Layout.fillHeight: dockCell.active
-    Layout.minimumWidth: usesAppsPin ? 0 : Plasmoid.formFactor === PlasmaCore.Types.Horizontal ? Math.floor(dockCell.size) : 0
-    Layout.preferredWidth: usesAppsPin ? 0 : Plasmoid.formFactor === PlasmaCore.Types.Horizontal ? dockCell.size : -1
-    Layout.maximumWidth: usesAppsPin ? 0 : Plasmoid.formFactor === PlasmaCore.Types.Horizontal ? dockCell.preferredSize : Infinity
-    Layout.minimumHeight: usesAppsPin ? 0 : Plasmoid.formFactor === PlasmaCore.Types.Vertical ? Math.floor(dockCell.size) : 0
-    Layout.preferredHeight: usesAppsPin ? 0 : Plasmoid.formFactor === PlasmaCore.Types.Vertical ? dockCell.size : -1
-    Layout.maximumHeight: usesAppsPin ? 0 : Plasmoid.formFactor === PlasmaCore.Types.Vertical ? dockCell.preferredSize : Infinity
+    Layout.minimumWidth: hideButton ? 0 : Plasmoid.formFactor === PlasmaCore.Types.Horizontal ? Math.floor(dockCell.size) : 0
+    Layout.preferredWidth: hideButton ? 0 : Plasmoid.formFactor === PlasmaCore.Types.Horizontal ? dockCell.size : -1
+    Layout.maximumWidth: hideButton ? 0 : Plasmoid.formFactor === PlasmaCore.Types.Horizontal ? dockCell.preferredSize : Infinity
+    Layout.minimumHeight: hideButton ? 0 : Plasmoid.formFactor === PlasmaCore.Types.Vertical ? Math.floor(dockCell.size) : 0
+    Layout.preferredHeight: hideButton ? 0 : Plasmoid.formFactor === PlasmaCore.Types.Vertical ? dockCell.size : -1
+    Layout.maximumHeight: hideButton ? 0 : Plasmoid.formFactor === PlasmaCore.Types.Vertical ? dockCell.preferredSize : Infinity
 
     anchors.fill: parent
 
@@ -114,7 +118,7 @@ PlasmoidItem {
 
     Component {
         id: compactRepresentation
-        CompactRepresentation { }
+        CompactRepresentation { visible: !kicker.hideButton }
     }
 
     Component {
