@@ -37,7 +37,7 @@ RowLayout {
         source: main.clipboardMode ? Qt.resolvedUrl('icons/ClipboardIcon.svg')
             : !main.spotlight || main.spotlightScope === "apps" ? Qt.resolvedUrl('icons/AppsIcon.svg')
             : main.spotlightScope === "files" ? "folder-symbolic"
-            : main.spotlightScope === "actions" ? "system-run-symbolic"
+            : main.spotlightScope === "actions" ? Qt.resolvedUrl('icons/ActionsIcon.svg')
             : "system-search-symbolic"
         isMask: true
         color: searchFieldBar.dimmedTextColor
@@ -122,7 +122,8 @@ RowLayout {
 
     MenuButton {
         id: menuButton
-        visible: !main.spotlight
+        // Spotlight shows "..." only once it has opened into a panel.
+        visible: !main.spotlight || root.spotlightReveal > 0.5
         foregroundColor: searchFieldBar.textColor
         Layout.alignment: Qt.AlignVCenter
         Layout.rightMargin: !searchFieldBar.detachedWindow ? -3.5 : 0

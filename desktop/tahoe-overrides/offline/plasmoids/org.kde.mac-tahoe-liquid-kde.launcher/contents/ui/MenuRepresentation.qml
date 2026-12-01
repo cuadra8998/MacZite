@@ -35,7 +35,7 @@ PlasmaCore.Dialog {
 	readonly property var scopes: [
 		{ scope: "apps", icon: Qt.resolvedUrl("icons/AppsIcon.svg"), tip: i18n("Apps") },
 		{ scope: "files", icon: "folder-symbolic", tip: i18n("Files") },
-		{ scope: "actions", icon: "system-run-symbolic", tip: i18n("Actions") },
+		{ scope: "actions", icon: Qt.resolvedUrl("icons/ActionsIcon.svg"), tip: i18n("Actions") },
 		{ scope: "clipboard", icon: Qt.resolvedUrl("icons/ClipboardIcon.svg"), tip: i18n("Clipboard") },
 	]
 	readonly property real spotlightWidth: fs.implicitWidth
@@ -276,8 +276,10 @@ PlasmaCore.Dialog {
 		id: fs
 		focus: true
 		// The reference frame is 1028 logical pixels wide at the default seven columns.
-		implicitWidth: root.cellSizeWidth * root.columns + root.gridFramePadding - root.margins.left - root.margins.right
-		implicitHeight: main.inlineSearchHeight + main.categoryHeight + main.gridTopSpacing
+		implicitWidth: root.spotlight ? Math.min(880, Math.round(kicker.screenGeometry.width * 0.9))
+				: root.cellSizeWidth * root.columns + root.gridFramePadding - root.margins.left - root.margins.right
+		implicitHeight: root.spotlight ? Math.min(620, Math.round(kicker.screenGeometry.height * 0.62))
+				: main.inlineSearchHeight + main.categoryHeight + main.gridTopSpacing
 				+ root.cellSizeHeight * root.rows + 37 - root.margins.top - root.margins.bottom
 		// Let Dialog follow the content size. Equal, changing min/max hints
 		// can leave Wayland constrained to the previous preset's configure.

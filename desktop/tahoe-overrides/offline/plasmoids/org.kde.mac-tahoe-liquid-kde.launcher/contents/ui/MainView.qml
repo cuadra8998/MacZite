@@ -8,6 +8,7 @@ import org.kde.coreaddons as KCoreAddons
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.kirigami as Kirigami
 import org.kde.mac.tahoe.launcher as Tahoe
+import org.kde.plasma.private.kicker as Kicker
 
 import "js/colorType.js" as ColorType
 
@@ -45,7 +46,26 @@ Item {
 	// spotlightScope: "" (everything), "apps", "files" or "actions".
 	property string spotlightScope: ""
 	property string hoveredScope: ""
-	readonly property bool spotlightIdle: spotlight && !searching && !clipboardMode && spotlightScope !== "apps"
+	readonly property bool spotlightIdle: spotlight && !searching && !clipboardMode && spotlightScope === ""
+	readonly property bool spotlightBrowsing: spotlight && !searching && !clipboardMode && spotlightScope !== ""
+	// Apps scope sections: Suggestions first, then each menu category.
+	readonly property var appSections: {
+		const out = [];
+		for (let i = 0; i < rootModel.count; ++i) {
+			const name = rootModel.data(rootModel.index(i, 0), Qt.DisplayRole);
+			const sub = rootModel.modelForRow(i);
+			if (!sub || !name || !String(name).trim() || sub.description === "KICKER_ALL_MODEL") continue;
+			if (sub instanceof Kicker.RecentUsageModel) out.unshift({ title: i18n("Suggestions"), model: sub });
+			else out.push({ title: name, model: sub });
+		}
+		return out;
+	}
+	Kicker.SystemModel { id: systemActions }
+	Kicker.RecentUsageModel {
+		id: recentFiles
+		shownItems: Kicker.RecentUsageModel.OnlyDocs
+		ordering: Kicker.RecentUsageModel.Recent
+	}
 	readonly property var scopeRunners: ({
 		"apps": ["krunner_services"],
 		"files": ["baloosearch", "krunner_recentdocuments", "krunner_placesrunner", "locations"],
@@ -317,10 +337,22 @@ Item {
 				enabled: !main.clipboardMode
 				transform: Translate { x: -16 * main.clipboardProgress }
 
+				// MacZite: Spotlight's Apps, Files and Actions browsing view.
+				SpotlightSections {
+					anchors.fill: parent
+					visible: main.spotlightBrowsing
+					rows: main.spotlightScope === "actions"
+					emptyText: main.spotlightScope === "files" ? i18n("No Recent Files") : i18n("Nothing Here Yet")
+					sections: main.spotlightScope === "apps" ? main.appSections
+						: main.spotlightScope === "files" ? [{ title: i18n("Recents"), model: recentFiles }]
+						: main.spotlightScope === "actions" ? [{ title: i18n("System"), model: systemActions }]
+						: []
+				}
+
 				AllAppsList {
 					id: appList
 					anchors.fill: parent
-					opacity: main.searching ? 0 : 1
+					opacity: main.searching || main.spotlight ? 0 : 1
 					visible: opacity > 0
 					enabled: !main.searching
 					Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutQuart } }
