@@ -7,6 +7,11 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
 
+# Tell KDE's install-dir logic this is a Qt 6 build, and install into Qt's
+# own plugin directory (/usr/lib64/qt6/plugins), where KWin looks.
+set(QT_MAJOR_VERSION 6)
+set(KDE_INSTALL_USE_QT_SYS_PATHS ON CACHE BOOL "")
+
 find_package(ECM REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${ECM_MODULE_PATH})
 include(KDEInstallDirs)
