@@ -18,6 +18,11 @@ echo "==> Fetching Tahoe ${TAHOE_COMMIT}"
 git clone --filter=blob:none --no-checkout "$TAHOE_REPO" "$SRC"
 git -C "$SRC" checkout --quiet "$TAHOE_COMMIT"
 
+echo "==> Applying MacZite's changes to Tahoe"
+python3 -I /usr/share/maczite/patches.py "$SRC/src"
+chmod +x /usr/share/maczite/*.py /usr/share/maczite/*.sh
+ln -sf /usr/share/maczite/about-info.py /usr/bin/maczite-about-info
+
 echo "==> Building and installing Tahoe system components"
 python3 -I "$HERE/system-install.py" "$SRC"
 

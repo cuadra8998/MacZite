@@ -52,6 +52,12 @@ PATCHES = [
      "    readonly property string emptySoundCmd: \"sh -c 't=$(kreadconfig6 --file kdeglobals --group Sounds --key Theme); "
      "f=\\\"$HOME/.local/share/sounds/$t/stereo/trash-empty.oga\\\"; "
      "if [ -f \\\"$f\\\" ]; then pw-play \\\"$f\\\"; else canberra-gtk-play -i trash-empty; fi'\"\n"),
+    # About This Mac: bundle the laptop picture used by MacZite's AboutWindow.qml.
+    ("offline/plasmoids/org.kde.mac.tahoe.liquid.globalmenu/CMakeLists.txt",
+     "About This Mac laptop picture",
+     "        qml/about-computer.svg\n",
+     "        qml/about-computer.svg\n        qml/about-laptop.svg\n"),
+
     (TRASH, "empty-trash sound (trigger)",
      "                if (n !== root.trashCount) {\n                    root.trashCount = n;\n",
      "                if (n !== root.trashCount) {\n"
