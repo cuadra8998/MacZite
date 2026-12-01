@@ -15,8 +15,8 @@ set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${ECM_MODULE_PATH})
 include(KDEInstallDirs)
 include(KDECMakeSettings)
 
-find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2)
-find_package(KF6 REQUIRED COMPONENTS CoreAddons KCMUtils I18n)
+find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 DBus)
+find_package(KF6 REQUIRED COMPONENTS CoreAddons KCMUtils I18n Config)
 
 add_executable(maczite-system-settings
     src/main.cpp
@@ -25,8 +25,8 @@ add_executable(maczite-system-settings
     resources.qrc
 )
 target_link_libraries(maczite-system-settings PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2
-    KF6::CoreAddons KF6::KCMUtils KF6::KCMUtilsQuick KF6::I18n
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus
+    KF6::CoreAddons KF6::KCMUtils KF6::KCMUtilsQuick KF6::I18n KF6::ConfigCore
 )
 
 install(TARGETS maczite-system-settings DESTINATION ${KDE_INSTALL_BINDIR})

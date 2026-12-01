@@ -4,6 +4,12 @@
     <file>qml/Main.qml</file>
     <file>qml/GeneralPage.qml</file>
     <file>qml/MissingPage.qml</file>
+    <file>qml/SettingsPage.qml</file>
+    <file>qml/SettingsGroup.qml</file>
+    <file>qml/SettingsRow.qml</file>
+    <file>qml/DockPage.qml</file>
+    <file>qml/AppearancePage.qml</file>
+    <file>qml/MenuBarPage.qml</file>
     <file>images/about-laptop.svg</file>
     <file>images/about-computer.svg</file>
   </qresource>

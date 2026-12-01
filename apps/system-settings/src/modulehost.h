@@ -33,6 +33,22 @@ public:
     // Start a program without waiting.
     Q_INVOKABLE void launch(const QString &program, const QStringList &args = {}) const;
 
+    // ── Plasma, KConfig and KWin (used by MacZite's own pages) ──
+    // Run a Plasma shell script (panels(), widgets, ...) and return what it print()s.
+    Q_INVOKABLE QString plasmaScript(const QString &script) const;
+    // Read/write a KDE config file; nested groups are separated with "/".
+    Q_INVOKABLE QString readConfig(const QString &file, const QString &group, const QString &key,
+                                   const QString &fallback = {}) const;
+    Q_INVOKABLE void writeConfig(const QString &file, const QString &group, const QString &key,
+                                 const QString &value) const;
+    Q_INVOKABLE void deleteConfig(const QString &file, const QString &group, const QString &key) const;
+    // Ask KWin to re-read its settings / switch effects live.
+    Q_INVOKABLE void kwinReconfigure() const;
+    Q_INVOKABLE bool kwinEffectLoaded(const QString &effect) const;
+    Q_INVOKABLE void kwinLoadEffect(const QString &effect) const;
+    Q_INVOKABLE void kwinUnloadEffect(const QString &effect) const;
+    Q_INVOKABLE bool fileExists(const QString &path) const;
+
 private:
     std::shared_ptr<QQmlEngine> m_engine;
     QHash<QString, QPointer<KQuickConfigModule>> m_modules;

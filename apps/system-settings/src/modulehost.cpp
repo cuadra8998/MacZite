@@ -5,7 +5,13 @@
 #include <KQuickConfigModule>
 #include <KQuickConfigModuleLoader>
 
+#include <KConfigGroup>
+#include <KSharedConfig>
+
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QDir>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
@@ -91,4 +97,90 @@ QString ModuleHost::runText(const QString &program, const QStringList &args) con
 void ModuleHost::launch(const QString &program, const QStringList &args) const
 {
     QProcess::startDetached(program, args);
+}
+
+QString ModuleHost::plasmaScript(const QString &script) const
+{
+    QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral("org.kde.plasmashell"),
+                                                       QStringLiteral("/PlasmaShell"),
+                                                       QStringLiteral("org.kde.PlasmaShell"),
+                                                       QStringLiteral("evaluateScript"));
+    call << script;
+    const QDBusMessage reply = QDBusConnection::sessionBus().call(call, QDBus::Block, 15000);
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty())
+        return {};
+    return reply.arguments().constFirst().toString().trimmed();
+}
+
+namespace
+{
+KConfigGroup configGroup(const QString &file, const QString &group)
+{
+    KSharedConfig::Ptr config = KSharedConfig::openConfig(file, KConfig::NoGlobals);
+    config->reparseConfiguration();
+    const QStringList path = group.split(QLatin1Char('/'), Qt::SkipEmptyParts);
+    KConfigGroup g = config->group(path.value(0));
+    for (int i = 1; i < path.size(); ++i)
+        g = g.group(path.at(i));
+    return g;
+}
+
+QDBusMessage kwinEffects(const QString &method, const QVariantList &args = {})
+{
+    QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"),
+                                                       QStringLiteral("/Effects"),
+                                                       QStringLiteral("org.kde.kwin.Effects"), method);
+    call.setArguments(args);
+    return QDBusConnection::sessionBus().call(call, QDBus::Block, 5000);
+}
+} // namespace
+
+QString ModuleHost::readConfig(const QString &file, const QString &group, const QString &key,
+                               const QString &fallback) const
+{
+    return configGroup(file, group).readEntry(key, fallback);
+}
+
+void ModuleHost::writeConfig(const QString &file, const QString &group, const QString &key,
+                             const QString &value) const
+{
+    KConfigGroup g = configGroup(file, group);
+    g.writeEntry(key, value, KConfig::Notify);
+    g.sync();
+}
+
+void ModuleHost::deleteConfig(const QString &file, const QString &group, const QString &key) const
+{
+    KConfigGroup g = configGroup(file, group);
+    g.deleteEntry(key, KConfig::Notify);
+    g.sync();
+}
+
+void ModuleHost::kwinReconfigure() const
+{
+    QDBusConnection::sessionBus().call(QDBusMessage::createMethodCall(
+        QStringLiteral("org.kde.KWin"), QStringLiteral("/KWin"), QStringLiteral("org.kde.KWin"),
+        QStringLiteral("reconfigure")), QDBus::NoBlock);
+}
+
+bool ModuleHost::kwinEffectLoaded(const QString &effect) const
+{
+    const QDBusMessage reply = kwinEffects(QStringLiteral("isEffectLoaded"), {effect});
+    return reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty()
+        && reply.arguments().constFirst().toBool();
+}
+
+void ModuleHost::kwinLoadEffect(const QString &effect) const
+{
+    kwinEffects(QStringLiteral("loadEffect"), {effect});
+}
+
+void ModuleHost::kwinUnloadEffect(const QString &effect) const
+{
+    kwinEffects(QStringLiteral("unloadEffect"), {effect});
+}
+
+bool ModuleHost::fileExists(const QString &path) const
+{
+    return QFileInfo::exists(path);
 }
