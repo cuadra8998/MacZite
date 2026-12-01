@@ -57,12 +57,6 @@ qreal easeInOutSine(qreal t)
     return -(std::cos(M_PI * clamp01(t)) - 1.0) / 2.0;
 }
 
-qreal easeInCubic(qreal t)
-{
-    t = clamp01(t);
-    return t * t * t;
-}
-
 qreal lerp(qreal a, qreal b, qreal t)
 {
     return a + (b - a) * t;
@@ -96,7 +90,8 @@ void GenieEffect::reconfigure(ReconfigureFlags)
     const KConfigGroup group = config->group(QStringLiteral("Effect-maczite_genie"));
     const int ms = group.readEntry("AnimationDuration", 500);
     m_duration = animationTime(std::chrono::milliseconds(ms > 0 ? ms : 500));
-    m_curvePhase = std::clamp(group.readEntry("CurvePhase", 0.38), 0.1, 0.7);
+    m_curvePhase = std::clamp(group.readEntry("CurvePhase", 0.45), 0.1, 0.8);
+    m_pourStart = std::clamp(group.readEntry("PourStart", 0.15), 0.0, m_curvePhase);
 }
 
 void GenieEffect::prePaintScreen(ScreenPrePaintData &data)
@@ -119,22 +114,22 @@ void GenieEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePai
 GenieEffect::IconPosition GenieEffect::iconPosition(EffectWindow *w, Rect &icon) const
 {
     const Rect geo = w->frameGeometry().toRect();
-    IconPosition position = Bottom;
+    IconPosition position = IconPosition::Bottom;
 
     if (!icon.isValid()) {
         // No icon geometry: minimize toward the cursor / nearest edge.
         QPoint pt = cursorPos().toPoint();
         if (geo.contains(pt)) {
             pt = QPoint(geo.center().x(), geo.bottom());
-            position = Bottom;
+            position = IconPosition::Bottom;
         } else if (pt.y() < geo.y()) {
-            position = Top;
+            position = IconPosition::Top;
         } else if (pt.x() < geo.x()) {
-            position = Left;
+            position = IconPosition::Left;
         } else if (pt.x() > geo.right()) {
-            position = Right;
+            position = IconPosition::Right;
         } else {
-            position = Bottom;
+            position = IconPosition::Bottom;
         }
         icon = Rect(pt, QSize(0, 0));
         return position;
@@ -152,23 +147,23 @@ GenieEffect::IconPosition GenieEffect::iconPosition(EffectWindow *w, Rect &icon)
     if (panel) {
         const RectF windowScreen = effects->clientArea(ScreenArea, w);
         if (panel->width() >= panel->height()) {
-            position = icon.verticalCenter() <= windowScreen.verticalCenter() ? Top : Bottom;
+            position = icon.verticalCenter() <= windowScreen.verticalCenter() ? IconPosition::Top : IconPosition::Bottom;
         } else {
-            position = icon.horizontalCenter() <= windowScreen.horizontalCenter() ? Left : Right;
+            position = icon.horizontalCenter() <= windowScreen.horizontalCenter() ? IconPosition::Left : IconPosition::Right;
         }
         if (panel->isHidden()) {
             const RectF panelScreen = effects->clientArea(ScreenArea, panel);
             switch (position) {
-            case Bottom:
+            case IconPosition::Bottom:
                 icon.moveTop(panelScreen.y() + panelScreen.height());
                 break;
-            case Top:
+            case IconPosition::Top:
                 icon.moveTop(panelScreen.y() - icon.height());
                 break;
-            case Left:
+            case IconPosition::Left:
                 icon.moveLeft(panelScreen.x() - icon.width());
                 break;
-            case Right:
+            case IconPosition::Right:
                 icon.moveLeft(panelScreen.x() + panelScreen.width());
                 break;
             }
@@ -177,13 +172,13 @@ GenieEffect::IconPosition GenieEffect::iconPosition(EffectWindow *w, Rect &icon)
         const RectF iconScreen = effects->clientArea(ScreenArea, icon.topLeft());
         const RectF rect = iconScreen.intersected(icon);
         if (rect.left() == iconScreen.left()) {
-            position = Left;
+            position = IconPosition::Left;
         } else if (rect.right() == iconScreen.right()) {
-            position = Right;
+            position = IconPosition::Right;
         } else if (rect.top() == iconScreen.top()) {
-            position = Top;
+            position = IconPosition::Top;
         } else {
-            position = Bottom;
+            position = IconPosition::Bottom;
         }
     }
     return position;
@@ -201,8 +196,8 @@ void GenieEffect::apply(EffectWindow *w, int mask, WindowPaintData &data, Window
     // 0 = normal, 1 = fully minimized
     const qreal progress = (*it).timeLine.value();
     const Rect geo = w->frameGeometry().toRect();
-    Rect icon = w->iconGeometry().toRect();
-    const IconPosition position = iconPosition(w, icon);
+    const Rect icon = (*it).icon;
+    const IconPosition position = (*it).position;
 
     const qreal W = geo.width();
     const qreal H = geo.height();
@@ -220,19 +215,19 @@ void GenieEffect::apply(EffectWindow *w, int mask, WindowPaintData &data, Window
     // [cx0, cx1] = icon span across, cy/ch = icon top / thickness along.
     qreal Cw, Ch, cx0, cx1, cy, ch;
     switch (position) {
-    case Bottom:
+    case IconPosition::Bottom:
         Cw = W, Ch = H;
         cx0 = iconX, cx1 = iconX + iconW, cy = iconY, ch = iconH;
         break;
-    case Top:
+    case IconPosition::Top:
         Cw = W, Ch = H;
         cx0 = iconX, cx1 = iconX + iconW, cy = H - (iconY + iconH), ch = iconH;
         break;
-    case Right:
+    case IconPosition::Right:
         Cw = H, Ch = W;
         cx0 = iconY, cx1 = iconY + iconH, cy = iconX, ch = iconW;
         break;
-    case Left:
+    case IconPosition::Left:
     default:
         Cw = H, Ch = W;
         cx0 = iconY, cx1 = iconY + iconH, cy = W - (iconX + iconW), ch = iconW;
@@ -242,11 +237,14 @@ void GenieEffect::apply(EffectWindow *w, int mask, WindowPaintData &data, Window
     // Distance from the window's top edge to the icon; the funnel spans it.
     const qreal funnelLength = std::max(cy, 1.0);
 
-    // Phase 1 (bend) and phase 2 (pour).
+    // The funnel forms over [0, curvePhase]; the window starts pouring at
+    // pourStart (overlapping the bend) with some initial speed and keeps
+    // accelerating, so there is no pause between the two motions.
     const qreal bend = easeInOutSine(progress / m_curvePhase);
-    const qreal pour = easeInCubic((progress - m_curvePhase) / (1.0 - m_curvePhase));
+    const qreal p = clamp01((progress - m_pourStart) / (1.0 - m_pourStart));
+    const qreal pour = 0.25 * p + 0.75 * p * p;
     // How far the bottom of the window leads the top while pouring.
-    const qreal lag = 0.85;
+    const qreal lag = 0.45;
 
     // Fine vertical subdivision keeps the curved sides smooth; a few
     // columns keep the texture from shearing inside each trapezoid.
@@ -254,16 +252,16 @@ void GenieEffect::apply(EffectWindow *w, int mask, WindowPaintData &data, Window
 
     auto toCanon = [&](qreal x, qreal y, qreal &X, qreal &Y) {
         switch (position) {
-        case Bottom:
+        case IconPosition::Bottom:
             X = x, Y = y;
             break;
-        case Top:
+        case IconPosition::Top:
             X = x, Y = H - y;
             break;
-        case Right:
+        case IconPosition::Right:
             X = y, Y = x;
             break;
-        case Left:
+        case IconPosition::Left:
         default:
             X = y, Y = W - x;
             break;
@@ -271,16 +269,16 @@ void GenieEffect::apply(EffectWindow *w, int mask, WindowPaintData &data, Window
     };
     auto fromCanon = [&](qreal X, qreal Y, qreal &x, qreal &y) {
         switch (position) {
-        case Bottom:
+        case IconPosition::Bottom:
             x = X, y = Y;
             break;
-        case Top:
+        case IconPosition::Top:
             x = X, y = H - Y;
             break;
-        case Right:
+        case IconPosition::Right:
             x = Y, y = X;
             break;
-        case Left:
+        case IconPosition::Left:
         default:
             x = W - Y, y = X;
             break;
@@ -355,6 +353,9 @@ void GenieEffect::startAnimation(EffectWindow *w, TimeLine::Direction direction)
     if (animation.timeLine.running()) {
         animation.timeLine.toggleDirection();
     } else {
+        Rect icon = w->iconGeometry().toRect();
+        animation.position = iconPosition(w, icon);
+        animation.icon = icon;
         animation.visibleRef = EffectWindowVisibleRef(w, EffectWindow::PAINT_DISABLED_BY_MINIMIZE);
         animation.timeLine.setDirection(direction);
         animation.timeLine.setDuration(m_duration);

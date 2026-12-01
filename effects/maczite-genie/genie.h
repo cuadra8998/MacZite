@@ -17,10 +17,21 @@
 namespace KWin
 {
 
+enum class GenieIconPosition {
+    Top,
+    Bottom,
+    Left,
+    Right,
+};
+
 struct GenieAnimation
 {
     EffectWindowVisibleRef visibleRef;
     TimeLine timeLine;
+    // Target captured when the animation starts, so a Dock that re-centers
+    // while the animation runs does not make the window chase it.
+    Rect icon;
+    GenieIconPosition position = GenieIconPosition::Bottom;
 };
 
 class GenieEffect : public OffscreenEffect
@@ -53,18 +64,14 @@ public Q_SLOTS:
     void slotWindowUnminimized(KWin::EffectWindow *w);
 
 private:
-    enum IconPosition {
-        Top,
-        Bottom,
-        Left,
-        Right,
-    };
+    using IconPosition = GenieIconPosition;
 
     IconPosition iconPosition(EffectWindow *w, Rect &icon) const;
     void startAnimation(EffectWindow *w, TimeLine::Direction direction);
 
     std::chrono::milliseconds m_duration;
-    qreal m_curvePhase = 0.38; // share of the animation spent bending the window
+    qreal m_curvePhase = 0.45; // share of the animation over which the funnel forms
+    qreal m_pourStart = 0.15; // when the window starts pouring (overlaps the bend)
     QHash<EffectWindow *, GenieAnimation> m_animations;
 };
 
