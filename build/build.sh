@@ -24,7 +24,8 @@ python3 -I "$HERE/system-install.py" "$SRC"
 bash "$HERE/bootsplash.sh" "$SRC"
 
 echo "==> Building the MacZite Genie minimize effect"
-cmake -S "$HERE/effects/maczite-genie" -B /tmp/maczite-genie-build -DCMAKE_INSTALL_PREFIX=/usr
+cmake -S "$HERE/effects/maczite-genie" -B /tmp/maczite-genie-build \
+    -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
 cmake --build /tmp/maczite-genie-build -j"$(nproc)"
 cmake --install /tmp/maczite-genie-build
 test -f /usr/lib64/qt6/plugins/kwin/effects/plugins/maczite_genie.so
