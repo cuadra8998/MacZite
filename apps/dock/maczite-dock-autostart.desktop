@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=MacZite Dock
+Exec=maczite-dock
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2

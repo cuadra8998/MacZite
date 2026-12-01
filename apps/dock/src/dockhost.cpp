@@ -1,0 +1,441 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "dockhost.h"
+
+#include <QDesktopServices>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCall>
+#include <KApplicationTrader>
+#include <KIO/ApplicationLauncherJob>
+#include <KService>
+#include <QProcess>
+#include <QDir>
+#include <QClipboard>
+#include <QGuiApplication>
+#include <QMimeData>
+#include <QMimeDatabase>
+#include <QDateTime>
+#include <QDirIterator>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QImage>
+#include <QtMath>
+#include <QFile>
+#include <QFileInfo>
+#include <QRegularExpression>
+#include <QStandardPaths>
+#include <QTextStream>
+#include <QUrl>
+
+DockHost::DockHost(QObject *parent)
+    : QObject(parent)
+    , m_settings(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/macziterc"),
+                 QSettings::IniFormat)
+{
+    m_trashDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/Trash/info");
+    QDir().mkpath(m_trashDir);
+    m_trashWatcher.addPath(m_trashDir);
+    connect(&m_trashWatcher, &QFileSystemWatcher::directoryChanged, this, &DockHost::updateTrash);
+    updateTrash();
+
+    m_downloadsWatcher.addPath(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
+    connect(&m_downloadsWatcher, &QFileSystemWatcher::directoryChanged, this, &DockHost::downloadsChanged);
+
+    m_settingsPath = m_settings.fileName();
+    if (!QFile::exists(m_settingsPath)) {
+        m_settings.setValue(QStringLiteral("Dock/IconSize"), 48);
+        m_settings.sync();
+    }
+    m_settingsWatcher.addPath(m_settingsPath);
+    connect(&m_settingsWatcher, &QFileSystemWatcher::fileChanged, this, [this] {
+        // Saving replaces the file, which drops the watch; watch it again.
+        if (!m_settingsWatcher.files().contains(m_settingsPath) && QFile::exists(m_settingsPath))
+            m_settingsWatcher.addPath(m_settingsPath);
+        m_settings.sync();
+        Q_EMIT settingsChanged();
+    });
+}
+
+QVariant DockHost::value(const QString &key, const QVariant &fallback) const
+{
+    return m_settings.value(QStringLiteral("Dock/") + key, fallback);
+}
+
+void DockHost::setValue(const QString &key, const QVariant &value)
+{
+    m_settings.setValue(QStringLiteral("Dock/") + key, value);
+    m_settings.sync();
+}
+
+// The Dock's apps live in their own file, written only by the Dock: Qt and
+// KConfig quote lists differently, and System Settings edits macziterc.
+static QString launchersPath()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/maczite/dock-apps");
+}
+
+QStringList DockHost::launchers() const
+{
+    QFile file(launchersPath());
+    QStringList own;
+    if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QTextStream in(&file);
+        while (!in.atEnd()) {
+            const QString line = in.readLine().trimmed();
+            if (!line.isEmpty())
+                own << line;
+        }
+    }
+    return own.isEmpty() ? plasmaLaunchers() : own;
+}
+
+void DockHost::setLaunchers(const QStringList &launchers)
+{
+    QDir().mkpath(QFileInfo(launchersPath()).absolutePath());
+    QFile file(launchersPath());
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate))
+        return;
+    QTextStream out(&file);
+    for (const QString &launcher : launchers)
+        out << launcher << '\n';
+}
+
+QStringList DockHost::plasmaLaunchers() const
+{
+    // The first task manager in Plasma's applet config holding launchers.
+    QFile file(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation)
+               + QStringLiteral("/plasma-org.kde.plasma.desktop-appletsrc"));
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return {};
+    QTextStream in(&file);
+    while (!in.atEnd()) {
+        const QString line = in.readLine();
+        if (line.startsWith(QLatin1String("launchers="))) {
+            const QString value = line.mid(10).trimmed();
+            if (!value.isEmpty())
+                return value.split(QLatin1Char(','), Qt::SkipEmptyParts);
+        }
+    }
+    return {};
+}
+
+void DockHost::openUrl(const QString &url) const
+{
+    QDesktopServices::openUrl(QUrl(url));
+}
+
+QString DockHost::downloadsUrl() const
+{
+    return QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).toString();
+}
+
+void DockHost::moveToTrash(const QStringList &urls) const
+{
+    if (urls.isEmpty())
+        return;
+    QStringList args{QStringLiteral("move")};
+    args += urls;
+    args << QStringLiteral("trash:/");
+    QProcess::startDetached(QStringLiteral("kioclient"), args);
+}
+
+void DockHost::emptyTrash() const
+{
+    // Only reached from the Dock's "Empty Trash" confirmation.
+    QProcess::startDetached(QStringLiteral("ktrash6"), {QStringLiteral("--empty")});
+}
+
+void DockHost::updateTrash()
+{
+    const bool full = !QDir(m_trashDir).entryList({QStringLiteral("*.trashinfo")}, QDir::Files).isEmpty();
+    if (full != m_trashFull) {
+        m_trashFull = full;
+        Q_EMIT trashChanged();
+    }
+}
+
+double DockHost::squircleScale(const QVariant &value)
+{
+    QIcon icon;
+    if (value.canConvert<QIcon>())
+        icon = value.value<QIcon>();
+    if (icon.isNull() && value.typeId() == QMetaType::QString)
+        icon = QIcon::fromTheme(value.toString());
+    if (icon.isNull())
+        return 1.0;
+    const QString key = icon.name().isEmpty() ? QString::number(icon.cacheKey()) : icon.name();
+    if (const auto it = m_squircleCache.constFind(key); it != m_squircleCache.constEnd())
+        return *it;
+
+    constexpr int size = 256;
+    const QImage image = icon.pixmap(size, size).toImage().convertToFormat(QImage::Format_ARGB32)
+                             .scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    // The opaque body, wherever the theme placed it in its canvas.
+    int left = size, right = -1, top = size, bottom = -1;
+    for (int y = 0; y < image.height(); ++y) {
+        const QRgb *line = reinterpret_cast<const QRgb *>(image.constScanLine(y));
+        for (int x = 0; x < image.width(); ++x) {
+            if (qAlpha(line[x]) > 128) {
+                left = std::min(left, x); right = std::max(right, x);
+                top = std::min(top, y); bottom = std::max(bottom, y);
+            }
+        }
+    }
+    double result = 0.0;
+    double in = 0, out = 0;
+    const double bodyW = right - left + 1, bodyH = bottom - top + 1;
+    if (right >= 0 && std::abs(bodyW - bodyH) <= bodyW * 0.04 && bodyW > size * 0.5) {
+        // A squircle body: opaque just inside a ~23% rounded square, clear
+        // just outside its corners.
+        const double body = (bodyW + bodyH) / 2.0, half = body / 2.0;
+        const double cx = left + bodyW / 2.0, cy = top + bodyH / 2.0, radius = body * 0.23;
+        double inside = 0, insideCount = 0, outside = 0, outsideCount = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            const QRgb *line = reinterpret_cast<const QRgb *>(image.constScanLine(y));
+            for (int x = 0; x < image.width(); ++x) {
+                const double qx = std::abs(x + 0.5 - cx) - (half - radius);
+                const double qy = std::abs(y + 0.5 - cy) - (half - radius);
+                if (qx < 0 || qy < 0) continue; // only the four corners decide
+                const double sd = (std::hypot(qx, qy) - radius) / body;
+                const double alpha = qAlpha(line[x]) / 255.0;
+                if (sd > -0.06 && sd < -0.02) { inside += alpha; ++insideCount; }
+                else if (sd > 0.02 && sd < 0.06) { outside += alpha; ++outsideCount; }
+            }
+        }
+        in = insideCount ? inside / insideCount : 0;
+        out = outsideCount ? outside / outsideCount : 1;
+        if (in > 0.8 && out < 0.2)
+            result = size / body;
+    }
+    if (qEnvironmentVariableIsSet("MACZITE_DOCK_DEBUG"))
+        qWarning("icon %s body %.0fx%.0f inside %.2f outside %.2f -> %.3f", qPrintable(key), bodyW, bodyH, in, out, result);
+    m_squircleCache.insert(key, result);
+    return result;
+}
+
+// "applications:foo.desktop", "preferred://filemanager" or a .desktop file URL.
+static KService::Ptr serviceFor(const QString &launcherUrl)
+{
+    const QUrl url(launcherUrl);
+    if (url.scheme() == QLatin1String("applications"))
+        return KService::serviceByStorageId(url.path());
+    if (url.scheme() == QLatin1String("preferred")) {
+        if (url.host() == QLatin1String("filemanager"))
+            return KApplicationTrader::preferredService(QStringLiteral("inode/directory"));
+        if (url.host() == QLatin1String("browser"))
+            return KApplicationTrader::preferredService(QStringLiteral("x-scheme-handler/https"));
+        return {};
+    }
+    if (url.isLocalFile() && url.toLocalFile().endsWith(QLatin1String(".desktop")))
+        return KService::Ptr(new KService(url.toLocalFile()));
+    return {};
+}
+
+QVariantList DockHost::appActions(const QString &launcherUrl) const
+{
+    QVariantList list;
+    const KService::Ptr service = serviceFor(launcherUrl);
+    if (!service)
+        return list;
+    const auto actions = service->actions();
+    for (int i = 0; i < actions.size(); ++i) {
+        if (actions.at(i).noDisplay() || actions.at(i).isSeparator())
+            continue;
+        list << QVariantMap{{QStringLiteral("text"), actions.at(i).text()},
+                            {QStringLiteral("icon"), actions.at(i).icon()},
+                            {QStringLiteral("index"), i}};
+    }
+    return list;
+}
+
+void DockHost::runAppAction(const QString &launcherUrl, int action) const
+{
+    const KService::Ptr service = serviceFor(launcherUrl);
+    if (!service || action < 0 || action >= service->actions().size())
+        return;
+    auto *job = new KIO::ApplicationLauncherJob(service->actions().at(action));
+    job->start();
+}
+
+static QString autostartPath(const KService::Ptr &service)
+{
+    return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/autostart/")
+        + QFileInfo(service->entryPath()).fileName();
+}
+
+bool DockHost::opensAtLogin(const QString &launcherUrl) const
+{
+    const KService::Ptr service = serviceFor(launcherUrl);
+    return service && QFile::exists(autostartPath(service));
+}
+
+void DockHost::setOpensAtLogin(const QString &launcherUrl, bool enabled) const
+{
+    const KService::Ptr service = serviceFor(launcherUrl);
+    if (!service)
+        return;
+    const QString target = autostartPath(service);
+    if (enabled) {
+        QDir().mkpath(QFileInfo(target).absolutePath());
+        QFile::copy(service->entryPath(), target);
+    } else {
+        QFile::remove(target);
+    }
+}
+
+void DockHost::invokeKWinShortcut(const QString &name) const
+{
+    QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral("org.kde.kglobalaccel"),
+        QStringLiteral("/component/kwin"), QStringLiteral("org.kde.kglobalaccel.Component"),
+        QStringLiteral("invokeShortcut"));
+    call << name;
+    QDBusConnection::sessionBus().asyncCall(call);
+}
+
+void DockHost::playSound(const QString &name) const
+{
+    const QString file = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
+                                                QStringLiteral("maczite/sounds/") + name);
+    if (file.isEmpty())
+        return;
+    if (!QProcess::startDetached(QStringLiteral("pw-play"), {file}))
+        QProcess::startDetached(QStringLiteral("paplay"), {file});
+}
+
+// Firefox's .jsonlz4: "mozLz40\0", the decompressed size (LE32), then one
+// LZ4 block. A plain LZ4 block decoder keeps the Dock free of extra libraries.
+static QByteArray mozLz4Decode(const QByteArray &file)
+{
+    if (file.size() < 12 || !file.startsWith(QByteArrayLiteral("mozLz40\0")))
+        return {};
+    const auto *in = reinterpret_cast<const uchar *>(file.constData());
+    const quint32 size = in[8] | (in[9] << 8) | (in[10] << 16) | (quint32(in[11]) << 24);
+    if (size > 256u * 1024 * 1024)
+        return {};
+    QByteArray out(size, Qt::Uninitialized);
+    auto *dst = reinterpret_cast<uchar *>(out.data());
+    qsizetype ip = 12, op = 0;
+    const qsizetype end = file.size();
+    while (ip < end) {
+        const uchar token = in[ip++];
+        qsizetype literal = token >> 4;
+        if (literal == 15) {
+            uchar b;
+            do { if (ip >= end) return {}; b = in[ip++]; literal += b; } while (b == 255);
+        }
+        if (ip + literal > end || op + literal > qsizetype(size)) return {};
+        memcpy(dst + op, in + ip, literal);
+        ip += literal; op += literal;
+        if (ip >= end) break; // the last sequence has no match
+        if (ip + 2 > end) return {};
+        const qsizetype offset = in[ip] | (in[ip + 1] << 8);
+        ip += 2;
+        if (offset == 0 || offset > op) return {};
+        qsizetype match = (token & 15) + 4;
+        if ((token & 15) == 15) {
+            uchar b;
+            do { if (ip >= end) return {}; b = in[ip++]; match += b; } while (b == 255);
+        }
+        if (op + match > qsizetype(size)) return {};
+        for (qsizetype i = 0; i < match; ++i, ++op) dst[op] = dst[op - offset];
+    }
+    out.truncate(op);
+    return out;
+}
+
+QVariantList DockHost::firefoxWindows() const
+{
+    // The newest session file across the native and Flatpak profiles.
+    const QString home = QDir::homePath();
+    QString newest;
+    QDateTime newestTime;
+    for (const QString &root : {home + QStringLiteral("/.mozilla/firefox"),
+                                home + QStringLiteral("/.config/mozilla/firefox"),
+                                home + QStringLiteral("/.var/app/org.mozilla.firefox/.mozilla/firefox"),
+                                home + QStringLiteral("/.var/app/org.mozilla.firefox/config/mozilla/firefox")}) {
+        const auto profiles = QDir(root).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+        for (const QString &profile : profiles) {
+            const QFileInfo info(root + QLatin1Char('/') + profile + QStringLiteral("/sessionstore-backups/recovery.jsonlz4"));
+            if (info.exists() && (newest.isEmpty() || info.lastModified() > newestTime)) {
+                newest = info.filePath();
+                newestTime = info.lastModified();
+            }
+        }
+    }
+    QFile file(newest);
+    if (newest.isEmpty() || !file.open(QIODevice::ReadOnly))
+        return {};
+    const QJsonObject session = QJsonDocument::fromJson(mozLz4Decode(file.readAll())).object();
+    QVariantList result;
+    for (const QJsonValue &w : session.value(QStringLiteral("windows")).toArray()) {
+        const QJsonObject window = w.toObject();
+        const QJsonArray tabs = window.value(QStringLiteral("tabs")).toArray();
+        const int selected = window.value(QStringLiteral("selected")).toInt(1) - 1;
+        QString title;
+        if (selected >= 0 && selected < tabs.size()) {
+            const QJsonObject tab = tabs.at(selected).toObject();
+            const QJsonArray entries = tab.value(QStringLiteral("entries")).toArray();
+            const int index = tab.value(QStringLiteral("index")).toInt(entries.size()) - 1;
+            if (index >= 0 && index < entries.size())
+                title = entries.at(index).toObject().value(QStringLiteral("title")).toString();
+        }
+        result << QVariantMap{{QStringLiteral("title"), title}, {QStringLiteral("tabs"), tabs.size()}};
+    }
+    return result;
+}
+
+QVariantList DockHost::folderEntries(const QString &url, const QString &sort, int limit) const
+{
+    QDir dir(QUrl(url).toLocalFile());
+    QFileInfoList files = dir.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot);
+    static const QMimeDatabase mimes;
+    const auto added = [](const QFileInfo &f) {
+        const QDateTime born = f.birthTime();
+        return born.isValid() ? born : f.lastModified();
+    };
+    std::sort(files.begin(), files.end(), [&](const QFileInfo &a, const QFileInfo &b) {
+        if (sort == QLatin1String("modified")) return a.lastModified() > b.lastModified();
+        if (sort == QLatin1String("added") || sort == QLatin1String("created")) return added(a) > added(b);
+        if (sort == QLatin1String("kind")) {
+            const QString ka = mimes.mimeTypeForFile(a).comment(), kb = mimes.mimeTypeForFile(b).comment();
+            if (ka != kb) return ka.localeAwareCompare(kb) < 0;
+        }
+        return a.fileName().localeAwareCompare(b.fileName()) < 0;
+    });
+    QVariantList list;
+    for (const QFileInfo &file : std::as_const(files)) {
+        if (list.size() >= limit)
+            break;
+        const QMimeType mime = mimes.mimeTypeForFile(file);
+        const bool image = mime.name().startsWith(QLatin1String("image/")) && file.size() < 40 * 1024 * 1024
+            && !mime.name().contains(QLatin1String("svg"));
+        list << QVariantMap{{QStringLiteral("name"), file.fileName()},
+                            {QStringLiteral("url"), QUrl::fromLocalFile(file.absoluteFilePath()).toString()},
+                            {QStringLiteral("icon"), file.isDir() ? QStringLiteral("folder") : mime.iconName()},
+                            {QStringLiteral("image"), image},
+                            {QStringLiteral("kind"), mime.comment()}};
+    }
+    return list;
+}
+
+void DockHost::showInFileManager(const QString &url) const
+{
+    // The freedesktop FileManager1 interface: Finder (Nautilus) opens the
+    // folder with the file selected.
+    QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.FileManager1"),
+        QStringLiteral("/org/freedesktop/FileManager1"), QStringLiteral("org.freedesktop.FileManager1"),
+        QStringLiteral("ShowItems"));
+    call << QStringList{url} << QString();
+    QDBusConnection::sessionBus().asyncCall(call);
+}
+
+void DockHost::copyUrls(const QStringList &urls) const
+{
+    auto *data = new QMimeData;
+    QList<QUrl> list;
+    for (const QString &url : urls)
+        list << QUrl(url);
+    data->setUrls(list);
+    QGuiApplication::clipboard()->setMimeData(data);
+}

@@ -118,6 +118,7 @@ PlasmaCore.ToolTipArea {
     // geometry is unchanged; the wave only scales and slides the delegates.
     property real magnifyScale: 1
     property real magnifyShift: 0
+    property bool magnifyHidden: false
     readonly property bool magnifyEnabled: !inPopup && !tasksRoot.vertical
     readonly property Item magnifyArt: icon
     Item {
@@ -615,7 +616,7 @@ PlasmaCore.ToolTipArea {
 
             anchors.fill: parent
             // The magnification overlay draws this artwork while it is active.
-            opacity: task.magnifyEnabled && NativeLauncher.DockMetrics.magnifying ? 0 : 1
+            opacity: task.magnifyHidden ? 0 : 1
 
             active: task.highlighted
             enabled: true

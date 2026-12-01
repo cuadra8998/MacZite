@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Desktop & Dock - macOS layout. Reads and writes the live Plasma dock
-// (Tahoe's task manager panel), KWin's minimize effect and title bar action.
+// Desktop & Dock - macOS layout. The Dock settings live in macziterc [Dock]
+// and the MacZite Dock applies them as they change. KWin's minimize effect
+// and the title bar double-click action are set here too.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -10,27 +11,24 @@ SettingsPage {
     id: page
     title: i18n("Desktop & Dock")
 
-    readonly property string dockFind:
-        'const p = panels().find(p => p.widgets().some(w => w.type === "org.kde.mac.tahoe.liquid.icontasks" || w.type === "org.kde.mac.tahoe.liquid.taskmanager"));'
-        + 'const t = p ? p.widgets().find(w => w.type === "org.kde.mac.tahoe.liquid.icontasks" || w.type === "org.kde.mac.tahoe.liquid.taskmanager") : null;'
     readonly property string genieId: host.fileExists("/usr/lib64/qt6/plugins/kwin/effects/plugins/maczite_genie.so")
         ? "maczite_genie" : "magiclamp"
-    property var dock: ({})
     property bool loading: true
+
+    function dockValue(key, fallback) { return host.readConfig("macziterc", "Dock", key, fallback); }
+    function setDockValue(key, value) {
+        if (!loading) host.writeConfig("macziterc", "Dock", key, String(value));
+    }
 
     function reload() {
         loading = true;
-        dock = plasma(dockFind + 'const o = {}; if (p && t) { t.currentConfigGroup = ["General"];'
-            + 'o.height = p.height; o.location = p.location; o.hiding = p.hiding;'
-            + 'o.magnification = Number(t.readConfig("dockMagnification", 110));'
-            + 'o.recents = String(t.readConfig("showRecentApps", "false")) === "true"; }'
-            + 'print(JSON.stringify(o));') || ({});
-        sizeSlider.value = dock.height || 64;
-        magnifySwitch.checked = (dock.magnification || 100) > 100;
-        magnifySlider.value = Math.max(105, dock.magnification || 130);
-        positionBox.currentIndex = ["left", "bottom", "right"].indexOf(dock.location || "bottom");
-        autohideSwitch.checked = dock.hiding === "autohide";
-        recentsSwitch.checked = !!dock.recents;
+        sizeSlider.value = Number(dockValue("IconSize", "48")) || 48;
+        const magnification = Number(dockValue("Magnification", "2")) || 2;
+        magnifySwitch.checked = magnification > 1.01;
+        magnifySlider.value = magnification > 1.01 ? magnification : 2;
+        autohideSwitch.checked = dockValue("Autohide", "false") === "true";
+        animateSwitch.checked = dockValue("AnimateLaunch", "true") !== "false";
+        indicatorSwitch.checked = dockValue("Indicators", "true") !== "false";
         minimizeBox.currentIndex = host.readConfig("kwinrc", "Plugins", "squashEnabled", "false") === "true"
             && host.readConfig("kwinrc", "Plugins", genieId + "Enabled", "false") !== "true" ? 1 : 0;
         const dbl = host.readConfig("kwinrc", "Windows", "TitlebarDoubleClickCommand", "Maximize");
@@ -39,14 +37,6 @@ SettingsPage {
     }
     Component.onCompleted: reload()
 
-    function setPanel(prop, jsValue) {
-        if (loading) return;
-        plasma(dockFind + 'if (p) p.' + prop + ' = ' + jsValue + '; print("{}");');
-    }
-    function setDock(key, jsValue) {
-        if (loading) return;
-        plasma(dockFind + 'if (t) { t.currentConfigGroup = ["General"]; t.writeConfig("' + key + '", ' + jsValue + '); t.reloadConfig(); } print("{}");');
-    }
     function setMinimizeEffect(genie) {
         if (loading) return;
         const on = genie ? genieId : "squash";
@@ -69,8 +59,9 @@ SettingsPage {
                 QQC2.Slider {
                     id: sizeSlider
                     implicitWidth: 180
-                    from: 44; to: 96; stepSize: 2
-                    onPressedChanged: if (!pressed) page.setPanel("height", Math.round(value))
+                    from: 16; to: 128; stepSize: 1
+                    // Live, like macOS: the Dock follows the slider.
+                    onMoved: page.setDockValue("IconSize", Math.round(value))
                 }
                 QQC2.Label { text: i18n("Large"); opacity: 0.55; font.pointSize: Kirigami.Theme.smallFont.pointSize }
             }
@@ -78,25 +69,19 @@ SettingsPage {
         SettingsRow {
             label: i18n("Magnification")
             RowLayout {
+                QQC2.Label { text: i18n("Small"); opacity: 0.55; font.pointSize: Kirigami.Theme.smallFont.pointSize }
                 QQC2.Slider {
                     id: magnifySlider
                     implicitWidth: 180
                     enabled: magnifySwitch.checked
-                    from: 110; to: 250; stepSize: 10
-                    onPressedChanged: if (!pressed) page.setDock("dockMagnification", Math.round(value))
+                    from: 1.2; to: 2.6; stepSize: 0.05
+                    onMoved: page.setDockValue("Magnification", value.toFixed(2))
                 }
+                QQC2.Label { text: i18n("Large"); opacity: 0.55; font.pointSize: Kirigami.Theme.smallFont.pointSize }
                 QQC2.Switch {
                     id: magnifySwitch
-                    onToggled: page.setDock("dockMagnification", checked ? Math.round(magnifySlider.value) : 100)
+                    onToggled: page.setDockValue("Magnification", checked ? magnifySlider.value.toFixed(2) : "1")
                 }
-            }
-        }
-        SettingsRow {
-            label: i18n("Position on screen")
-            QQC2.ComboBox {
-                id: positionBox
-                model: [i18n("Left"), i18n("Bottom"), i18n("Right")]
-                onActivated: page.setPanel("location", JSON.stringify(["left", "bottom", "right"][currentIndex]))
             }
         }
         SettingsRow {
@@ -124,15 +109,22 @@ SettingsPage {
             label: i18n("Automatically hide and show the Dock")
             QQC2.Switch {
                 id: autohideSwitch
-                onToggled: page.setPanel("hiding", JSON.stringify(checked ? "autohide" : "none"))
+                onToggled: page.setDockValue("Autohide", checked)
             }
         }
         SettingsRow {
-            label: i18n("Show suggested and recent apps in Dock")
+            label: i18n("Animate opening applications")
+            QQC2.Switch {
+                id: animateSwitch
+                onToggled: page.setDockValue("AnimateLaunch", checked)
+            }
+        }
+        SettingsRow {
+            label: i18n("Show indicators for open applications")
             separator: false
             QQC2.Switch {
-                id: recentsSwitch
-                onToggled: page.setDock("showRecentApps", checked ? "true" : "false")
+                id: indicatorSwitch
+                onToggled: page.setDockValue("Indicators", checked)
             }
         }
     }

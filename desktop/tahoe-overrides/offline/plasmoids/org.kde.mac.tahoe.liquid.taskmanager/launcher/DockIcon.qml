@@ -14,6 +14,7 @@ Item {
     // MacZite: sized and moved by DockMetrics' macOS magnification.
     property real magnifyScale: 1
     property real magnifyShift: 0
+    property bool magnifyHidden: false
     readonly property bool magnifyEnabled: inPanel && !vertical
     readonly property Item magnifyArt: icon
     transform: Translate { x: root.magnifyEnabled ? root.magnifyShift : 0 }
@@ -78,7 +79,7 @@ Item {
         Kirigami.Icon {
             id: icon
             // The magnification overlay draws this artwork while it is active.
-            opacity: root.magnifyEnabled && DockMetrics.magnifying ? 0 : 1
+            opacity: root.magnifyHidden ? 0 : 1
             // Let Kirigami fit the artwork inside the same rectangular box
             // as Task.qml, including device-pixel rounding at fractional scales.
             // Preserve Kirigami's task-size rounding and small-icon selection;

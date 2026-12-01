@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// MacZite Dock - small native helpers for the QML Dock: settings, the pinned
+// apps, opening URLs and watching the Trash.
+#pragma once
+#include <QFileSystemWatcher>
+#include <QHash>
+#include <QIcon>
+#include <QObject>
+#include <QSettings>
+#include <QStringList>
+#include <QVariant>
+
+class DockHost : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(bool trashFull READ trashFull NOTIFY trashChanged)
+    Q_PROPERTY(QString downloadsUrl READ downloadsUrl CONSTANT)
+public:
+    explicit DockHost(QObject *parent = nullptr);
+    bool trashFull() const { return m_trashFull; }
+    Q_INVOKABLE QVariant value(const QString &key, const QVariant &fallback = {}) const;
+    Q_INVOKABLE void setValue(const QString &key, const QVariant &value);
+    // Pinned apps: MacZite's own list, else the Tahoe Dock's launchers.
+    Q_INVOKABLE QStringList launchers() const;
+    Q_INVOKABLE void setLaunchers(const QStringList &launchers);
+    Q_INVOKABLE void openUrl(const QString &url) const;
+    QString downloadsUrl() const;
+    Q_INVOKABLE void moveToTrash(const QStringList &urls) const;
+    Q_INVOKABLE void emptyTrash() const;
+    // An app's own actions (its .desktop "Actions", e.g. New Private Window).
+    Q_INVOKABLE QVariantList appActions(const QString &launcherUrl) const;
+    Q_INVOKABLE void runAppAction(const QString &launcherUrl, int action) const;
+    // Options > Open at Login: a copy of the app's .desktop in autostart.
+    Q_INVOKABLE bool opensAtLogin(const QString &launcherUrl) const;
+    Q_INVOKABLE void setOpensAtLogin(const QString &launcherUrl, bool enabled) const;
+    Q_INVOKABLE void invokeKWinShortcut(const QString &name) const;
+    Q_INVOKABLE void playSound(const QString &name) const;
+    // Firefox's open windows from its session file: [{title, tabs}], where
+    // title is each window's selected tab (Firefox doesn't publish this).
+    Q_INVOKABLE QVariantList firefoxWindows() const;
+    // A Dock stack's files: [{name, url, icon, image, kind}], sorted by
+    // "name", "added", "modified", "created" or "kind".
+    Q_INVOKABLE QVariantList folderEntries(const QString &url, const QString &sort, int limit = 200) const;
+    Q_INVOKABLE void showInFileManager(const QString &url) const;
+    Q_INVOKABLE void copyUrls(const QStringList &urls) const;
+    // How much to enlarge an icon so its squircle body fills the slot, or 0
+    // when it isn't a squircle (macOS 26 puts those on a grey tile).
+    Q_INVOKABLE double squircleScale(const QVariant &icon);
+Q_SIGNALS:
+    void trashChanged();
+    // macziterc changed (System Settings, or another Dock instance).
+    void settingsChanged();
+    void downloadsChanged();
+private:
+    void updateTrash();
+    QStringList plasmaLaunchers() const;
+    mutable QSettings m_settings;
+    QFileSystemWatcher m_trashWatcher;
+    QFileSystemWatcher m_settingsWatcher;
+    QFileSystemWatcher m_downloadsWatcher;
+    QString m_settingsPath;
+    QString m_trashDir;
+    bool m_trashFull = false;
+    QHash<QString, double> m_squircleCache;
+};

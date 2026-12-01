@@ -24,15 +24,27 @@ QtObject {
     Behavior on strength { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
     onStrengthChanged: {
         updateMagnification();
-        if (strength === 0 && overlay) {
-            magnifying = false;
-            overlay.visible = false;
+        if (strength === 0) idleTimer.restart(); else idleTimer.stop();
+    }
+    // Close the overlay a while after the pointer leaves, so nothing sits
+    // above a fullscreen game. KWin fades it in when it opens again; the
+    // Dock keeps drawing its own icons underneath until that fade is done.
+    property real overlayShownAt: 0
+    property Timer idleTimer: Timer {
+        interval: 3000
+        onTriggered: if (root.overlay && root.strength === 0) {
+            root.overlay.visible = false;
+            root.overlayPainted = false;
         }
     }
     onMagnificationChanged: updateMagnification()
     property Timer leaveTimer: Timer { interval: 80; onTriggered: root.strength = 0 }
-    // True while the overlay is on screen and the Dock artwork is hidden.
-    property bool magnifying: false
+    // The overlay stays mapped once created (mapping it per hover would fade
+    // it in). An icon moves into it only once it has started to grow, and
+    // the Dock hides its own copy only after the overlay has drawn it.
+    property bool overlayPainted: false
+    property var overlaySet: []
+    property Timer settleTimer: Timer { interval: 40; onTriggered: root.updateMagnification() }
     property var overlayItems: []
     property var overlayGeometry: []
     property int overlayHeadroom: 0
@@ -60,7 +72,7 @@ QtObject {
             backgroundHints: PlasmaCore.Dialog.NoBackground
             location: PlasmaCore.Types.Floating
             hideOnWindowDeactivate: false
-            onFrameSwapped: if (visible && root.strength > 0) root.magnifying = true
+            onFrameSwapped: if (visible) root.overlayPainted = true
             // No glass (Plasma would otherwise blur the whole overlay) and
             // only a 1px input island far from the Dock, so clicks pass through.
             property ControlGlass glass: ControlGlass {
@@ -143,22 +155,32 @@ QtObject {
             e.shift -= fixFirst + (fixLast - fixFirst) * t;
             e.item.magnifyScale = e.scale;
             e.item.magnifyShift = e.shift;
-            if (!e.art || e.item.magnifyFixed) continue;
+            if (!e.art || e.item.magnifyFixed || e.scale < 1.004) continue;
             const size = e.art.size * e.scale;
             const centerX = e.art.x + e.art.size / 2 + e.shift;
             items.push(e.item);
             geometry.push([centerX - size / 2, headroom + e.art.y + e.art.size - size, size]);
         }
-        if (strength <= 0) return;
+        if (!overlay) overlay = overlayComponent.createObject(root);
         overlayHeadroom = headroom;
         if (overlayItems.length !== items.length || items.some((it, i) => it !== overlayItems[i]))
             overlayItems = items;
         overlayGeometry = geometry;
-        if (!overlay) overlay = overlayComponent.createObject(root);
         const origin = window.contentItem.mapToGlobal(0, 0);
         overlay.x = Math.round(origin.x);
         overlay.y = Math.round(origin.y) - headroom;
-        if (!overlay.visible) overlay.visible = true;
+        if (!overlay.visible) {
+            overlayShownAt = Date.now();
+            overlay.visible = true;
+        }
+        const settled = overlayPainted && Date.now() - overlayShownAt > 220;
+        // Hide a Dock icon only if the overlay already showed it last update;
+        // a newly entering icon is briefly drawn in both (identical) places.
+        const previous = overlaySet;
+        for (const e of entries) if (!e.item.magnifyFixed)
+            e.item.magnifyHidden = settled && items.includes(e.item) && previous.includes(e.item);
+        overlaySet = items;
+        if (items.length && (!settled || items.some(it => !previous.includes(it)))) settleTimer.restart();
     }
 
     // A 68px panel uses 52px cells plus the native 4px applet gap.

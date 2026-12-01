@@ -72,6 +72,8 @@ if [[ -f /usr/lib64/qt6/plugins/kwin/effects/plugins/maczite_genie.so ]]; then
     kwriteconfig6 --file kwinrc --group Plugins --key magiclampEnabled false
     kwriteconfig6 --file kwinrc --group Plugins --key squashEnabled false
     kwriteconfig6 --file kwinrc --group Plugins --key maczite_genieEnabled true
+    # macOS 26: the whole Genie takes about 0.4 s.
+    kwriteconfig6 --file kwinrc --group Effect-maczite_genie --key AnimationDuration 400
     dbus-send --session --type=method_call --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure || true
 fi
 

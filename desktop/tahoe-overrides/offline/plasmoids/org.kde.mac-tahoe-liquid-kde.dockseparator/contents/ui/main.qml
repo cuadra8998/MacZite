@@ -65,6 +65,8 @@ PlasmoidItem {
     // MacZite: drag the divider up or down to resize the Dock, like macOS.
     property int resizeStart: 0
     property int resizePending: 0
+    property int resizeApplied: 0
+    property bool resizeBusy: false
     readonly property string panelScript: 'const p = panelById(' + Plasmoid.containment.id + ');'
     function shellScript(js) {
         return "qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '" + js + "'";
@@ -73,9 +75,16 @@ PlasmoidItem {
         id: shell
         engine: "executable"
         onNewData: (source, data) => {
-            const value = parseInt(String(data.stdout).trim());
-            if (source.indexOf("print(") >= 0 && value > 0) root.resizeStart = value;
             disconnectSource(source);
+            if (source.indexOf("print(") >= 0) {
+                const value = parseInt(String(data.stdout).trim());
+                if (value > 0) root.resizeStart = root.resizeApplied = value;
+                return;
+            }
+            // One resize in flight at a time, so heights never apply out of
+            // order; then catch up with wherever the pointer is now.
+            root.resizeBusy = false;
+            root.flushResize();
         }
     }
     function beginResize() {
@@ -84,13 +93,13 @@ PlasmoidItem {
     }
     function resizeTo(height) {
         resizePending = height;
-        if (!resizeThrottle.running) resizeThrottle.start();
+        flushResize();
     }
-    Timer {
-        id: resizeThrottle
-        interval: 70
-        onTriggered: shell.connectSource(root.shellScript(root.panelScript
-            + 'if (p) p.height = ' + root.resizePending + '; // ' + Date.now()))
+    function flushResize() {
+        if (resizeBusy || resizePending <= 0 || resizePending === resizeApplied) return;
+        resizeBusy = true;
+        resizeApplied = resizePending;
+        shell.connectSource(shellScript(panelScript + 'if (p) p.height = ' + resizeApplied + '; // ' + Date.now()));
     }
     component Divider: Item {
         id: divider
