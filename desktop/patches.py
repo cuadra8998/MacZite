@@ -95,6 +95,19 @@ PATCHES = [
      "                        executable.exec(root.emptySoundCmd);  // MacZite\n"
      "                    }\n"
      "                    root.trashCount = n;\n"),
+    # macOS Dock magnification goes far past Tahoe's 150% limit (the
+    # magnified icons are drawn in an overlay above the Dock).
+    ("offline/plasmoids/org.kde.mac.tahoe.liquid.taskmanager/contents/config/main.xml",
+     "magnification up to 250% (schema)",
+     "      <default>110</default>\n      <min>100</min>\n      <max>150</max>",
+     "      <default>110</default>\n      <min>100</min>\n      <max>250</max>"),
+    ("offline/plasmoids/org.kde.mac.tahoe.liquid.taskmanager/contents/ui/ConfigAppearance.qml",
+     "magnification up to 250% (widget settings)",
+     "            from: 100\n            to: 150\n            stepSize: 5",
+     "            from: 100\n            to: 250\n            stepSize: 5"),
+    ("scripts/dock_preferences.py", "magnification up to 250% (Tahoe settings)",
+     'RANGES = {"dockMagnification": (100, 150),',
+     'RANGES = {"dockMagnification": (100, 250),'),
 ]
 
 

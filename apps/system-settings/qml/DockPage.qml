@@ -82,7 +82,7 @@ SettingsPage {
                     id: magnifySlider
                     implicitWidth: 180
                     enabled: magnifySwitch.checked
-                    from: 105; to: 150; stepSize: 5
+                    from: 110; to: 250; stepSize: 10
                     onPressedChanged: if (!pressed) page.setDock("dockMagnification", Math.round(value))
                 }
                 QQC2.Switch {
