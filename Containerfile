@@ -16,6 +16,7 @@ ARG TAHOE_REPO=https://github.com/lestercorderomurillo/macos-tahoe-liquid-kde.gi
 ARG TAHOE_COMMIT=3875c00f5403916d7ea1b032335d119d72c42f10
 
 COPY desktop-install.sh /usr/bin/maczite-desktop-install
+COPY desktop/ /usr/share/maczite/
 COPY build/ /tmp/tahoe-image-build/
 COPY effects/ /tmp/tahoe-image-build/effects/
 RUN bash /tmp/tahoe-image-build/build.sh "${TAHOE_REPO}" "${TAHOE_COMMIT}"
