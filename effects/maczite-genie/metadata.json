@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Category": "Appearance",
+        "Description": "macOS-style genie: windows bend into a funnel and pour into the Dock when minimized",
+        "EnabledByDefault": false,
+        "License": "GPL",
+        "Name": "MacZite Genie"
+    },
+    "org.kde.kwin.effect": {
+        "exclusiveGroup": "minimize"
+    }
+}
