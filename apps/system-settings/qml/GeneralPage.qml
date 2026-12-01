@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// General > About, laid out like macOS Tahoe's System Settings About page:
+// picture, model name and subtitle, a rounded group of details, then the OS.
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+
+Kirigami.ScrollablePage {
+    id: page
+    title: i18n("About")
+    required property var host
+    property var info: ({})
+    readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
+
+    Component.onCompleted: Qt.callLater(() => { page.info = page.host.runJson("maczite-about-info"); })
+
+    component Group: Rectangle {
+        default property alias rows: column.data
+        Layout.fillWidth: true
+        Layout.maximumWidth: 520
+        Layout.alignment: Qt.AlignHCenter
+        implicitHeight: column.implicitHeight
+        radius: 10
+        color: page.dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.04)
+        ColumnLayout {
+            id: column
+            anchors.fill: parent
+            spacing: 0
+        }
+    }
+    component Row: Item {
+        property string label
+        property string value
+        property bool last: false
+        Layout.fillWidth: true
+        implicitHeight: 40
+        QQC2.Label {
+            anchors.left: parent.left
+            anchors.leftMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            text: parent.label
+        }
+        QQC2.Label {
+            anchors.right: parent.right
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, parent.width * 0.6)
+            horizontalAlignment: Text.AlignRight
+            elide: Text.ElideRight
+            text: parent.value
+            opacity: 0.7
+        }
+        Rectangle {
+            visible: !parent.last
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            height: 1
+            color: Qt.rgba(0.5, 0.5, 0.5, 0.18)
+        }
+    }
+
+    ColumnLayout {
+        width: page.width
+        spacing: 6
+
+        Image {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: 6
+            Layout.preferredWidth: page.info.laptop === false ? 96 : 128
+            Layout.preferredHeight: page.info.laptop === false ? 96 : 78
+            sourceSize.width: 256
+            fillMode: Image.PreserveAspectFit
+            source: page.info.laptop === false ? "qrc:/images/about-computer.svg" : "qrc:/images/about-laptop.svg"
+        }
+        Kirigami.Heading {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: 6
+            level: 1
+            font.weight: Font.Bold
+            text: page.info.family || " "
+        }
+        QQC2.Label {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.bottomMargin: 10
+            text: page.info.subtitle || " "
+            opacity: 0.55
+            font.pointSize: Kirigami.Theme.smallFont.pointSize
+        }
+
+        Group {
+            Row { label: i18n("Name"); value: page.info.family || "" }
+            Row { label: i18n("Processor"); value: page.info.processor || "" }
+            Row { label: i18n("Graphics"); value: page.info.graphics || "" }
+            Row { label: i18n("Memory"); value: page.info.memory || "" }
+            Row { label: i18n("Startup disk"); value: page.info.disk_name || "" }
+            Row { label: i18n("Serial number"); value: page.info.serial || ""; last: true }
+        }
+
+        Kirigami.Heading {
+            Layout.fillWidth: true
+            Layout.maximumWidth: 520
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: 18
+            level: 4
+            text: page.info.os_label || "MacZite"
+        }
+        Group {
+            Row { label: page.info.os_label || "MacZite"; value: page.info.os_version || ""; last: true }
+        }
+
+        RowLayout {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: 14
+            spacing: 10
+            QQC2.Button {
+                text: i18n("Software Update…")
+                onClicked: page.host.launch("sh", ["-c", "command -v ujust >/dev/null && konsole -e ujust update || konsole -e rpm-ostree upgrade"])
+            }
+            QQC2.Button {
+                text: i18n("System Report…")
+                onClicked: page.host.launch("kinfocenter")
+            }
+        }
+    }
+}
