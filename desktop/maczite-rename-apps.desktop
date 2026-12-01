@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=MacZite app names
+Comment=Shows apps under their macOS names (Konsole as Terminal, ...)
+Exec=/usr/share/maczite/rename-apps.sh
+NoDisplay=true
+X-KDE-autostart-phase=1

@@ -52,6 +52,11 @@ export MAC_TAHOE_NO_UPDATE_CHECK=true
 ./installer "$@"
 
 # MacZite's own touches on top of Tahoe.
+RENAME=/usr/share/maczite/rename-apps.sh
+[[ -f "$RENAME" ]] || RENAME="$(dirname "$(realpath "$0")")/desktop/rename-apps.sh"
+echo "==> Showing apps under their macOS names"
+bash "$RENAME" || true
+
 if [[ -f /usr/lib64/qt6/plugins/kwin/effects/plugins/maczite_genie.so ]]; then
     echo "==> Using the MacZite Genie minimize effect"
     kwriteconfig6 --file kwinrc --group Plugins --key magiclampEnabled false
