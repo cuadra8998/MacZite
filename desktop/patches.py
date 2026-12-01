@@ -31,11 +31,32 @@ PATCHES = [
      'laf, icon, cursor = LAF_DARK, "MacTahoeLiquidKde-Icons-dark", "MacTahoeLiquidKde-Dark"',
      'laf, icon, cursor = LAF_DARK, "MacTahoeLiquidKde-Icons-dark", "MacTahoeLiquidKde"'),
 
-    # Privacy: no "recent apps" section in the Dock (it lists recently used apps).
+    # Recent apps in the Dock are optional, like macOS's "Show suggested and
+    # recent apps in Dock" (Settings > Dock > Behavior), off by default.
+    ("offline/plasmoids/org.kde.mac.tahoe.liquid.taskmanager/contents/config/main.xml",
+     "recent apps setting (schema)",
+     '    <entry name="dockMagnification" type="Int">\n',
+     '    <entry name="showRecentApps" type="Bool">\n'
+     '      <label>MacZite: show suggested and recent apps after the Dock divider.</label>\n'
+     '      <default>false</default>\n'
+     '    </entry>\n'
+     '    <entry name="dockMagnification" type="Int">\n'),
+    ("scripts/dock_preferences.py", "recent apps setting (Settings switch)",
+     '    "reverseMode": "Reverse where new tasks appear",\n',
+     '    "reverseMode": "Reverse where new tasks appear",\n'
+     '    "showRecentApps": "Show suggested and recent apps in Dock",\n'),
     ("offline/plasmoids/org.kde.mac-tahoe-liquid-kde.dockseparator/contents/ui/main.qml",
-     "no recent apps in the Dock",
+     "recent apps setting (Dock divider)",
+     "    readonly property var excluded: manager?.visibleAppIds || []\n",
+     "    readonly property var excluded: manager?.visibleAppIds || []\n"
+     "    // MacZite: recent apps are optional (Settings > Dock > Behavior).\n"
+     "    readonly property var managerConfig: manager ? manager.Plasmoid.configuration : null\n"
+     "    readonly property bool showRecentApps: managerConfig ? managerConfig.showRecentApps === true : false\n"
+     "    onShowRecentAppsChanged: Qt.callLater(updateRecentApps)\n"),
+    ("offline/plasmoids/org.kde.mac-tahoe-liquid-kde.dockseparator/contents/ui/main.qml",
+     "recent apps setting (limit)",
      "for (let row = 0; row < history.count && result.length < 3; ++row) {",
-     "for (let row = 0; row < history.count && result.length < 0; ++row) {  // MacZite: no recent apps"),
+     "for (let row = 0; row < history.count && result.length < (root.showRecentApps ? 3 : 0); ++row) {"),
 
     # Trash: count trash records (info/*.trashinfo) like file managers do.
     # Counting raw files/ entries kept the icon "full" forever when an
@@ -52,6 +73,15 @@ PATCHES = [
      "    readonly property string emptySoundCmd: \"sh -c 't=$(kreadconfig6 --file kdeglobals --group Sounds --key Theme); "
      "f=\\\"$HOME/.local/share/sounds/$t/stereo/trash-empty.oga\\\"; "
      "if [ -f \\\"$f\\\" ]; then pw-play \\\"$f\\\"; else canberra-gtk-play -i trash-empty; fi'\"\n"),
+    # Menu bar: like macOS, show app status icons (Steam, Discord, ...)
+    # directly and never draw the system tray's overflow arrow.
+    ("offline/layouts/mac-tahoe.js", "no tray overflow arrow",
+     '    tray.writeConfig("iconSpacing", 3);\n',
+     '    tray.writeConfig("iconSpacing", 3);\n'
+     '    // MacZite: macOS shows app status icons directly; no overflow arrow.\n'
+     '    tray.writeConfig("hiddenItems", "");\n'
+     '    tray.writeConfig("showAllItems", true);\n'),
+
     # About This Mac: bundle the laptop picture used by MacZite's AboutWindow.qml.
     ("offline/plasmoids/org.kde.mac.tahoe.liquid.globalmenu/CMakeLists.txt",
      "About This Mac laptop picture",

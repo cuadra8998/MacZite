@@ -22,9 +22,13 @@ import org.kde.kirigami as Kirigami
 import org.kde.ki18n as KI18n
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.ksvg as KSvg
+import org.kde.mac.tahoe.launcher as NativeGlass
 
 Window {
     id: aboutWindow
+    // Registers the window with Tahoe's Liquid Glass blur (as Tahoe's own
+    // About window does); the surface below is only see-through while focused.
+    NativeGlass.GlassSettings { id: glassSettings; component: "about"; window: aboutWindow }
 
     KI18n.KI18nContext {
         id: translations
@@ -171,7 +175,15 @@ Window {
         id: surface
         anchors.fill: parent
         radius: 16
-        color: aboutWindow.isDarkTheme ? "#2a2c2e" : "#ececec"
+        // macOS: tinted glass while the window is focused, solid when it isn't.
+        readonly property color solid: aboutWindow.isDarkTheme ? "#2a2c2e" : "#ececec"
+        readonly property color glass: {
+            const alpha = aboutWindow.isDarkTheme ? glassSettings.darkOpacity : glassSettings.lightOpacity;
+            return aboutWindow.isDarkTheme ? Qt.rgba(0.10, 0.10, 0.12, alpha >= 0 ? alpha : 0.42)
+                                           : Qt.rgba(0.97, 0.97, 0.98, alpha >= 0 ? alpha : 0.55);
+        }
+        color: aboutWindow.active ? glass : solid
+        Behavior on color { ColorAnimation { duration: 180 } }
         border.width: 1
         border.color: aboutWindow.isDarkTheme ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.14)
         antialiasing: true
