@@ -41,20 +41,25 @@ fi
 # The Plymouth boot splash is also turned off by default: on Bazzite the
 # initramfs is part of the image, so the installer's dracut rebuild into
 # /boot fails (and aborts the install before the layout is applied).
-python3 - "$CHECKOUT/src/scripts" <<'PY'
+python3 - "$CHECKOUT/src" <<'PY'
 import sys, pathlib
 root = pathlib.Path(sys.argv[1])
 patches = [
-    ("cli.py", "/home -> /var/home",
+    ("scripts/cli.py", "/home -> /var/home",
      "user_home = pwd.getpwuid(sudo_uid).pw_dir",
      "user_home = os.path.realpath(pwd.getpwuid(sudo_uid).pw_dir)  # MacZite: /home is a symlink on atomic Fedora"),
-    ("installer_choices.py", "no boot splash on Bazzite",
+    ("scripts/installer_choices.py", "no boot splash on Bazzite",
      "nautilus_bookmarks=True, plymouth=True,",
      "nautilus_bookmarks=True, plymouth=False,"),  # no inline comment: the line continues
     # macOS keeps the black pointer in dark mode; Tahoe switches to a white one.
-    ("theme_switch.py", "black cursor in dark mode",
+    ("scripts/theme_switch.py", "black cursor in dark mode",
      'laf, icon, cursor = LAF_DARK, "MacTahoeLiquidKde-Icons-dark", "MacTahoeLiquidKde-Dark"',
      'laf, icon, cursor = LAF_DARK, "MacTahoeLiquidKde-Icons-dark", "MacTahoeLiquidKde"'),
+    # Privacy: no "recent apps" section in the Dock (it lists recently used apps).
+    ("offline/plasmoids/org.kde.mac-tahoe-liquid-kde.dockseparator/contents/ui/main.qml",
+     "no recent apps in the Dock",
+     "for (let row = 0; row < history.count && result.length < 3; ++row) {",
+     "for (let row = 0; row < history.count && result.length < 0; ++row) {  // MacZite: no recent apps"),
 ]
 for name, label, old, new in patches:
     p = root / name; s = p.read_text()
