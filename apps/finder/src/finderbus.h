@@ -15,8 +15,11 @@ public:
 public Q_SLOTS:
     Q_SCRIPTABLE void OpenWindow(const QString &url) { Q_EMIT openRequested(QUrl(url), false); }
     Q_SCRIPTABLE void ShowSettings() { Q_EMIT openRequested(QUrl(), true); }
+    // Quit politely: the desktop icons fade out first.
+    Q_SCRIPTABLE void Quit() { Q_EMIT quitRequested(); }
 Q_SIGNALS:
     void openRequested(const QUrl &url, bool settings);
+    void quitRequested();
 };
 
 // freedesktop's FileManager1, so "Show in folder" in any app opens Finder.

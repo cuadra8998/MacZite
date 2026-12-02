@@ -13,13 +13,28 @@
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QSocketNotifier>
+#include <QTimer>
 #include <QUrl>
+
+#include <csignal>
+#include <sys/socket.h>
+#include <unistd.h>
 
 #include "finderbus.h"
 #include "finderhost.h"
 #include "foldermodel.h"
 #include "placesmodel.h"
 #include "thumbnails.h"
+
+// SIGTERM/SIGINT/SIGHUP arrive here and are handed to the event loop, so
+// Finder can fade the desktop out before it goes.
+static int s_signalPipe[2];
+static void onSignal(int)
+{
+    const char c = 1;
+    [[maybe_unused]] auto n = ::write(s_signalPipe[1], &c, 1);
+}
 
 int main(int argc, char *argv[])
 {
@@ -63,6 +78,25 @@ int main(int argc, char *argv[])
     if (bus.registerService(QStringLiteral("org.freedesktop.FileManager1")))
         bus.registerObject(QStringLiteral("/org/freedesktop/FileManager1"), new FileManagerBus(&finderBus),
                            QDBusConnection::ExportScriptableSlots);
+
+    // Quitting: let QML fade the desktop out, but never hang on it.
+    QObject::connect(&finderBus, &FinderBus::quitRequested, &app, [] {
+        QTimer::singleShot(1500, qApp, &QCoreApplication::quit);
+    });
+    if (::socketpair(AF_UNIX, SOCK_STREAM, 0, s_signalPipe) == 0) {
+        auto *notifier = new QSocketNotifier(s_signalPipe[0], QSocketNotifier::Read, &app);
+        QObject::connect(notifier, &QSocketNotifier::activated, &app, [&finderBus] {
+            char c;
+            [[maybe_unused]] auto n = ::read(s_signalPipe[0], &c, 1);
+            Q_EMIT finderBus.quitRequested();
+        });
+        struct sigaction action = {};
+        action.sa_handler = onSignal;
+        sigemptyset(&action.sa_mask);
+        action.sa_flags = SA_RESTART;
+        for (int sig : {SIGTERM, SIGINT, SIGHUP})
+            sigaction(sig, &action, nullptr);
+    }
 
     qmlRegisterType<FolderModel>("org.maczite.finder", 1, 0, "FolderModel");
     QQmlApplicationEngine engine;

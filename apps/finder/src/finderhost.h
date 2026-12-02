@@ -16,7 +16,7 @@ class FinderHost : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QUrl home READ home CONSTANT)
-    Q_PROPERTY(QUrl startUrl READ startUrl)
+    Q_PROPERTY(QUrl startUrl READ startUrl CONSTANT)
     // Copies, moves and trashing in progress, for Finder's progress window:
     // [{id, title, detail, percent}]
     Q_PROPERTY(QVariantList operations READ operations NOTIFY operationsChanged)

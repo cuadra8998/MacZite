@@ -57,7 +57,25 @@ Window {
     onUseStacksChanged: Qt.callLater(rebuild)
     onStackGroupChanged: Qt.callLater(rebuild)
 
-    Component.onCompleted: { host.hidePlasmaDesktopIcons(); positions = host.readJson("desktop-layout") || ({}); }
+    // The icons fade in when Finder starts and out when it quits, as on macOS.
+    property real shown: 0
+    Behavior on shown { NumberAnimation { id: fade; duration: 350; easing.type: Easing.InOutQuad } }
+    Binding { target: desk.contentItem; property: "opacity"; value: desk.shown }
+    function fadeOut(done) {
+        shown = 0;
+        fadeTimer.done = done;
+        fadeTimer.start();
+    }
+    // Wait for the surface to be on screen, so the fade is seen.
+    Timer { id: fadeInTimer; interval: 250; onTriggered: desk.shown = 1 }
+    Timer {
+        id: fadeTimer
+        property var done
+        interval: 380
+        onTriggered: if (done) done()
+    }
+
+    Component.onCompleted: { fadeInTimer.start(); host.hidePlasmaDesktopIcons(); positions = host.readJson("desktop-layout") || ({}); }
 
     // ---- Contents --------------------------------------------------------------------
     // MacZite shows Macintosh HD on the desktop by default.
@@ -82,11 +100,11 @@ Window {
         onCountChanged: Qt.callLater(desk.rebuild)
         onDataChanged: Qt.callLater(desk.rebuild)
     }
-    Selection { id: selection }
+    Selection { id: picks }
     property int volumeSelected: -1
-    function selectedItems() { return selection.rows.map(r => desktopFolder.get(r)); }
+    function selectedItems() { return picks.rows.map(r => desktopFolder.get(r)); }
     function selectedUrls() { return selectedItems().map(i => i.url); }
-    function clearAll() { selection.clear(); volumeSelected = -1; }
+    function clearAll() { picks.clear(); volumeSelected = -1; }
 
     // ---- Layout -----------------------------------------------------------------------
     // Free placement (positions remembered by name), or arranged in columns
@@ -230,7 +248,7 @@ Window {
         if (useStacks || sortBy !== "none") return;
         for (let i = 0; i < entries.length; ++i) {
             const e = entries[i];
-            if (e.kind !== "file" || !selection.has(e.row)) continue;
+            if (e.kind !== "file" || !picks.has(e.row)) continue;
             const p = placed[i];
             positions[e.key] = [Math.max(0, Math.min(width - cellWidth, p[0] + dx)), Math.max(0, Math.min(height - cellHeight, p[1] + dy))];
         }
@@ -289,7 +307,7 @@ Window {
         id: surface
         anchors.fill: parent
         focus: true
-        readonly property var selection: selection
+        readonly property var selection: picks
         SelectionBand {
             anchors.fill: parent
             view: surface
@@ -317,7 +335,7 @@ Window {
             const ctrl = event.modifiers & Qt.ControlModifier;
             const items = desk.selectedItems(), urls = items.map(i => i.url);
             if (ctrl && event.key === Qt.Key_Backspace) host.trash(urls);
-            else if (ctrl && event.key === Qt.Key_A) selection.all(desktopFolder.count);
+            else if (ctrl && event.key === Qt.Key_A) picks.all(desktopFolder.count);
             else if (ctrl && event.key === Qt.Key_C) host.copyToClipboard(urls, false);
             else if (ctrl && event.key === Qt.Key_X) host.copyToClipboard(urls, true);
             else if (ctrl && event.key === Qt.Key_V) host.paste(desk.desktopUrl);
@@ -376,7 +394,7 @@ Window {
                 y = Qt.binding(() => spot[1]);
             }
             readonly property var item: entry.kind === "file" ? entry.item : null
-            readonly property bool selected: entry.kind === "file" ? selection.has(entry.row)
+            readonly property bool selected: entry.kind === "file" ? picks.has(entry.row)
                 : entry.kind === "volume" ? desk.volumeSelected === desk.volumes.indexOf(entry.volume)
                 : desk.expandedStack === entry.title
             x: spot[0]
@@ -492,7 +510,7 @@ Window {
                 anchors.fill: parent
                 enabled: slot.entry.kind === "file"
                 row: slot.entry.row ?? -1
-                selection: selection
+                selection: picks
                 folderModel: desktopFolder
                 dragIcon: pictureBox
                 onDraggingChanged: {
@@ -502,12 +520,12 @@ Window {
                 onItemClicked: (modifiers, button, at) => {
                     desk.volumeSelected = -1;
                     if (button === Qt.RightButton) {
-                        if (!slot.selected) selection.only(slot.entry.row);
+                        if (!slot.selected) picks.only(slot.entry.row);
                         const p = slot.mapToItem(surface, at.x, at.y);
                         itemMenu.popup(p.x, p.y);
                         return;
                     }
-                    selection.click(slot.entry.row, modifiers);
+                    picks.click(slot.entry.row, modifiers);
                     surface.forceActiveFocus();
                 }
                 onItemDoubleClicked: desk.openItem(slot.item)
@@ -518,7 +536,7 @@ Window {
                 enabled: slot.entry.kind !== "file"
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 onPressed: {
-                    selection.clear();
+                    picks.clear();
                     desk.volumeSelected = slot.entry.kind === "volume" ? desk.volumes.indexOf(slot.entry.volume) : -1;
                     surface.forceActiveFocus();
                 }
@@ -548,9 +566,9 @@ Window {
         FinderMenuItem { text: qsTr("Move to Trash"); icon.name: "user-trash-symbolic"; onTriggered: host.trash(desk.selectedUrls()) }
         FinderSeparator {}
         FinderMenuItem { text: qsTr("Get Info"); icon.name: "help-about-symbolic"; onTriggered: desk.getInfo(desk.selectedItems()) }
-        FinderMenuItem { text: qsTr("Rename"); icon.name: "edit-rename-symbolic"; enabled: selection.count === 1; onTriggered: rename.start(desk.selectedItems()[0]) }
+        FinderMenuItem { text: qsTr("Rename"); icon.name: "edit-rename-symbolic"; enabled: picks.count === 1; onTriggered: rename.start(desk.selectedItems()[0]) }
         FinderMenuItem {
-            text: selection.count === 1 ? qsTr("Compress “%1”").arg(desk.selectedItems()[0]?.name ?? "") : qsTr("Compress %1 Items").arg(selection.count)
+            text: picks.count === 1 ? qsTr("Compress “%1”").arg(desk.selectedItems()[0]?.name ?? "") : qsTr("Compress %1 Items").arg(picks.count)
             icon.name: "archive-insert-symbolic"
             onTriggered: host.compress(desk.selectedUrls())
         }
@@ -680,8 +698,8 @@ Window {
         id: quickLook
         onStep: delta => {
             if (desktopFolder.count === 0) return;
-            const to = Math.max(0, Math.min(desktopFolder.count - 1, (selection.current >= 0 ? selection.current : -1) + delta));
-            selection.only(to);
+            const to = Math.max(0, Math.min(desktopFolder.count - 1, (picks.current >= 0 ? picks.current : -1) + delta));
+            picks.only(to);
             quickLook.item = desktopFolder.get(to);
         }
     }

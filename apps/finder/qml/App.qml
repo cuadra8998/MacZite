@@ -30,6 +30,11 @@ QtObject {
     property Connections fromBus: Connections {
         target: finderBus
         function onOpenRequested(url, settings) { app.open(url, settings); }
+        // Quitting (Quit over D-Bus, or SIGTERM): the desktop fades out first.
+        function onQuitRequested() {
+            app.held.forEach(w => w.close());
+            app.desktop.fadeOut(() => Qt.quit());
+        }
     }
     property Connections fromHost: Connections {
         target: host
