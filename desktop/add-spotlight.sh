@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# MacZite: install the Spotlight menu bar icon and place it just before
+# MangoOS: install the Spotlight menu bar icon and place it just before
 # Control Center (macOS order: ... Wi-Fi, Battery, Spotlight, Control Center).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$(realpath "$0")")" && pwd)"
-SRC="$HERE/plasmoids/org.maczite.spotlight"
-DEST="${XDG_DATA_HOME:-$HOME/.local/share}/plasma/plasmoids/org.maczite.spotlight"
+SRC="$HERE/plasmoids/org.mangoos.spotlight"
+DEST="${XDG_DATA_HOME:-$HOME/.local/share}/plasma/plasmoids/org.mangoos.spotlight"
 APPLETSRC="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
 
 mkdir -p "$(dirname "$DEST")"
@@ -16,8 +16,8 @@ cp -r "$SRC" "$DEST"
 script='
 for (const p of panels()) {
     const ids = p.widgets().map(w => w.type);
-    if (ids.includes("org.kde.mac-tahoe-liquid-kde.controlcenter") && !ids.includes("org.maczite.spotlight"))
-        print("added " + p.addWidget("org.maczite.spotlight").id);
+    if (ids.includes("org.kde.mac-tahoe-liquid-kde.controlcenter") && !ids.includes("org.mangoos.spotlight"))
+        print("added " + p.addWidget("org.mangoos.spotlight").id);
 }'
 dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell \
     org.kde.PlasmaShell.evaluateScript string:"$script" | sed -n 's/^ *string "\(.*\)"$/\1/p'
@@ -32,7 +32,7 @@ text = open(path).read()
 def applet_id(plugin):
     m = re.search(r"^\[Containments\]\[(\d+)\]\[Applets\]\[(\d+)\]\n(?:[^\[\n][^\n]*\n)*?plugin=%s$" % re.escape(plugin), text, re.M)
     return (m.group(1), m.group(2)) if m else (None, None)
-cont, spot = applet_id("org.maczite.spotlight")
+cont, spot = applet_id("org.mangoos.spotlight")
 cont2, cc = applet_id("org.kde.mac-tahoe-liquid-kde.controlcenter")
 if cont and cont == cont2:
     pat = re.compile(r"^(\[Containments\]\[%s\]\[General\]\n(?:[^\[\n][^\n]*\n)*?AppletOrder=)([^\n]*)" % cont, re.M)

@@ -39,7 +39,7 @@ Item {
 	readonly property bool searching: searchText !== ""
 	readonly property var searchBar: detachedSearch ? detachedSearchBar : inlineSearchBar
 	onSearchTextChanged: runnerModel.query = clipboardMode ? "" : searchText
-	// MacZite: Spotlight keeps its search field inside its own glass window,
+	// MangoOS: Spotlight keeps its search field inside its own glass window,
 	// so Tahoe's separate search capsule popup is never used.
 	readonly property bool detachedSearch: false
 	readonly property bool spotlight: root.spotlight
@@ -337,7 +337,7 @@ Item {
 				enabled: !main.clipboardMode
 				transform: Translate { x: -16 * main.clipboardProgress }
 
-				// MacZite: Spotlight's Apps, Files and Actions browsing view.
+				// MangoOS: Spotlight's Apps, Files and Actions browsing view.
 				SpotlightSections {
 					anchors.fill: parent
 					visible: main.spotlightBrowsing

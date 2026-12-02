@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MacZite: macOS Spotlight's browsing view for the Apps, Files and Actions
+// MangoOS: macOS Spotlight's browsing view for the Apps, Files and Actions
 // scopes - a bold section title with "Show More", one row of five items,
 // and a hairline between sections. Actions use rows instead of icons.
 import QtQuick

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# MacZite: render text like macOS - grayscale antialiasing, no hinting, no
+# MangoOS: render text like macOS - grayscale antialiasing, no hinting, no
 # RGB subpixel colour fringes. Applied to fontconfig, KDE and GTK settings.
 set -euo pipefail
 
 CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
 mkdir -p "$CONF_DIR/fontconfig/conf.d"
-cat > "$CONF_DIR/fontconfig/conf.d/70-maczite-macos-rendering.conf" <<'EOF'
+cat > "$CONF_DIR/fontconfig/conf.d/70-mangoos-macos-rendering.conf" <<'EOF'
 <?xml version="1.0"?>
 <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
-<!-- MacZite: macOS-like text rendering (grayscale, unhinted). -->
+<!-- MangoOS: macOS-like text rendering (grayscale, unhinted). -->
 <fontconfig>
   <match target="font">
     <edit name="antialias" mode="assign"><bool>true</bool></edit>

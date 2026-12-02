@@ -1,8 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Finder
-Comment=The desktop and file manager
-Exec=maczite-finder --desktop
+Name=MangoOS Dock
+Exec=mangoos-dock
 NoDisplay=true
 OnlyShowIn=KDE;
 X-KDE-autostart-phase=2

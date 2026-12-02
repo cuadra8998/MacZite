@@ -17,6 +17,7 @@
 #include <QProcess>
 #include <QQmlEngine>
 #include <QStandardPaths>
+#include <QTimer>
 
 namespace
 {
@@ -63,14 +64,26 @@ QObject *ModuleHost::load(const QString &pluginId)
         return nullptr;
     }
     KQuickConfigModule *module = result.plugin;
-    module->load();
+    // The page's UI first, then its settings: some pages (Language & Region)
+    // reach for their QML engine while loading, as KDE's own app allows.
     if (!module->mainUi()) {
         m_lastError = module->errorString();
         return nullptr;
     }
+    module->load();
     m_modules.insert(pluginId, module);
     m_lastError.clear();
     return module;
+}
+
+QString ModuleHost::moduleName(const QString &pluginId) const
+{
+    for (const QString &dir : {QuickDir, WidgetDir}) {
+        const KPluginMetaData metaData = KPluginMetaData::findPluginById(dir, pluginId);
+        if (metaData.isValid())
+            return metaData.name();
+    }
+    return {};
 }
 
 bool ModuleHost::isWidgetModule(const QString &pluginId) const
@@ -183,4 +196,31 @@ void ModuleHost::kwinUnloadEffect(const QString &effect) const
 bool ModuleHost::fileExists(const QString &path) const
 {
     return QFileInfo::exists(path);
+}
+
+void ModuleHost::runAsync(const QString &program, const QStringList &args, const QJSValue &callback, int timeoutMs)
+{
+    QStringList path = qEnvironmentVariable("PATH").split(QLatin1Char(':'));
+    path.prepend(QDir::homePath() + QStringLiteral("/.local/bin"));
+    const QString exe = QStandardPaths::findExecutable(program, path);
+    auto *process = new QProcess(this);
+    // Keep the callback alive with the process.
+    auto done = std::make_shared<QJSValue>(callback);
+    connect(process, &QProcess::finished, this, [process, done](int code, QProcess::ExitStatus status) {
+        if (done->isCallable())
+            done->call({status == QProcess::NormalExit ? code : -1,
+                        QString::fromUtf8(process->readAllStandardOutput()).trimmed(),
+                        QString::fromUtf8(process->readAllStandardError()).trimmed()});
+        process->deleteLater();
+    });
+    connect(process, &QProcess::errorOccurred, this, [process, done](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart)
+            return;
+        if (done->isCallable())
+            done->call({-1, QString(), process->errorString()});
+        process->deleteLater();
+    });
+    if (timeoutMs > 0)
+        QTimer::singleShot(timeoutMs, process, [process] { process->kill(); });
+    process->start(exe.isEmpty() ? program : exe, args);
 }

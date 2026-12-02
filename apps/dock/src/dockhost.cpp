@@ -30,7 +30,7 @@
 
 DockHost::DockHost(QObject *parent)
     : QObject(parent)
-    , m_settings(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/macziterc"),
+    , m_settings(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/mangoosrc"),
                  QSettings::IniFormat)
 {
     m_trashDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/Trash/info");
@@ -69,10 +69,10 @@ void DockHost::setValue(const QString &key, const QVariant &value)
 }
 
 // The Dock's apps live in their own file, written only by the Dock: Qt and
-// KConfig quote lists differently, and System Settings edits macziterc.
+// KConfig quote lists differently, and System Settings edits mangoosrc.
 static QString launchersPath()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/maczite/dock-apps");
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/mangoos/dock-apps");
 }
 
 QStringList DockHost::launchers() const
@@ -211,7 +211,7 @@ double DockHost::squircleScale(const QVariant &value)
         if (in > 0.8 && out < 0.2)
             result = size / body;
     }
-    if (qEnvironmentVariableIsSet("MACZITE_DOCK_DEBUG"))
+    if (qEnvironmentVariableIsSet("MANGOOS_DOCK_DEBUG"))
         qWarning("icon %s body %.0fx%.0f inside %.2f outside %.2f -> %.3f", qPrintable(key), bodyW, bodyH, in, out, result);
     m_squircleCache.insert(key, result);
     return result;
@@ -299,7 +299,7 @@ void DockHost::invokeKWinShortcut(const QString &name) const
 void DockHost::playSound(const QString &name) const
 {
     const QString file = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
-                                                QStringLiteral("maczite/sounds/") + name);
+                                                QStringLiteral("mangoos/sounds/") + name);
     if (file.isEmpty())
         return;
     if (!QProcess::startDetached(QStringLiteral("pw-play"), {file}))
@@ -424,8 +424,8 @@ QVariantList DockHost::folderEntries(const QString &url, const QString &sort, in
 
 void DockHost::showInFileManager(const QString &url) const
 {
-    // MacZite's Finder: open the folder (a file's folder) in a new window.
-    const QString finder = QStandardPaths::findExecutable(QStringLiteral("maczite-finder"));
+    // MangoOS's Finder: open the folder (a file's folder) in a new window.
+    const QString finder = QStandardPaths::findExecutable(QStringLiteral("mangoos-finder"));
     if (!finder.isEmpty()) {
         QUrl target(url);
         if (target.isLocalFile() && !QFileInfo(target.toLocalFile()).isDir())

@@ -1,5 +1,5 @@
 /*
-    SPDX-FileCopyrightText: 2026 MacZite contributors
+    SPDX-FileCopyrightText: 2026 MangoOS contributors
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 

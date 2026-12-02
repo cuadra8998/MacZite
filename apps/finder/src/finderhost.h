@@ -57,7 +57,7 @@ public:
     Q_INVOKABLE void copyPaths(const QList<QUrl> &urls) const;
     Q_INVOKABLE QVariantMap info(const QUrl &url) const;
     Q_INVOKABLE void measure(const QUrl &url);
-    // Finder Settings, in macziterc [Finder] (shared with the desktop items).
+    // Finder Settings, in mangoosrc [Finder] (shared with the desktop items).
     Q_INVOKABLE QVariant setting(const QString &key, const QVariant &fallback) const;
     Q_INVOKABLE void setSetting(const QString &key, const QVariant &value);
     Q_INVOKABLE void newWindow(const QUrl &url) const;
@@ -75,14 +75,14 @@ public:
     // A folder of links to every file in your home with this tag (the file
     // indexer may not cover every folder, so Finder looks itself).
     Q_INVOKABLE QUrl tagFolder(const QString &tag) const;
-    // Finder's sounds: MacZite's own, or the sound theme's.
+    // Finder's sounds: MangoOS's own, or the sound theme's.
     Q_INVOKABLE void playSound(const QString &name) const;
     // The desktop belongs to Finder: Plasma's own desktop icons go away.
     Q_INVOKABLE void hidePlasmaDesktopIcons() const;
     Q_INVOKABLE void changeWallpaper() const;
     // Macintosh HD as on macOS: Applications, Library, System and Users.
     Q_INVOKABLE QUrl macintoshHD() const;
-    // Small JSON documents in ~/.config/maczite (e.g. the desktop layout).
+    // Small JSON documents in ~/.config/mangoos (e.g. the desktop layout).
     Q_INVOKABLE QVariant readJson(const QString &name) const;
     Q_INVOKABLE void writeJson(const QString &name, const QVariant &value) const;
     // A file's time in ms: "added", "created", "modified" or "opened".

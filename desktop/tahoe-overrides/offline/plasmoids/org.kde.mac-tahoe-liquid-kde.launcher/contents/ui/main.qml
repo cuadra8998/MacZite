@@ -43,7 +43,7 @@ PlasmoidItem {
     }
     readonly property var dockButtonIcon: Plasmoid.icon
     property MenuRepresentation appsWindow
-    // MacZite: Spotlight (Alt+Space / menu bar) is its own frameless window.
+    // MangoOS: Spotlight (Alt+Space / menu bar) is its own frameless window.
     property MenuRepresentation spotlightWindow
     function ensureAppsWindow() {
         if (!appsWindow) appsWindow = menuRepresentation.createObject(kicker);
@@ -76,7 +76,7 @@ PlasmoidItem {
     readonly property bool usesAppsPin: NativeLauncher.DockMetrics.cells.some(cell =>
         cell.taskManager && cell.panelWindow && cell.panelWindow === dockCell.panelWindow
         && cell.applet.hasAppsPin)
-    // MacZite: with the MacZite Dock, this applet lives invisibly in the menu
+    // MangoOS: with the MangoOS Dock, this applet lives invisibly in the menu
     // bar and only provides Launchpad and Spotlight.
     readonly property bool inMenuBar: Plasmoid.location === PlasmaCore.Types.TopEdge
     readonly property bool hideButton: usesAppsPin || inMenuBar

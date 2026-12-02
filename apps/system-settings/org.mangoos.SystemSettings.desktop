@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=System Settings
-Comment=MacZite settings for the whole system
+Comment=MangoOS settings for the whole system
 Icon=preferences-system
-Exec=maczite-system-settings %u
+Exec=mangoos-system-settings %u
 Categories=Qt;KDE;Settings;
-StartupWMClass=maczite-system-settings
+StartupWMClass=mangoos-system-settings
 Keywords=settings;preferences;system;configuration;

@@ -71,6 +71,6 @@ python3-pillow
 # The installer itself
 git
 python3-pyqt6
-# MacZite Dock runtime: layer-shell window, live window thumbnails.
+# MangoOS Dock runtime: layer-shell window, live window thumbnails.
 layer-shell-qt
 kpipewire

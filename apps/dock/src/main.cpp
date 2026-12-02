@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MacZite Dock - a macOS-style Dock drawn in one layer-shell window.
+// MangoOS Dock - a macOS-style Dock drawn in one layer-shell window.
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
@@ -7,12 +7,16 @@
 
 #include "dockhost.h"
 
+#include <sys/prctl.h>
+
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("maczite-dock"));
-    app.setOrganizationDomain(QStringLiteral("maczite.org"));
-    app.setDesktopFileName(QStringLiteral("org.maczite.Dock"));
+    // The process is called "Dock", as on macOS (Activity Monitor, top, ps).
+    prctl(PR_SET_NAME, "Dock", 0, 0, 0);
+    app.setApplicationName(QStringLiteral("mangoos-dock"));
+    app.setOrganizationDomain(QStringLiteral("mangoos.org"));
+    app.setDesktopFileName(QStringLiteral("org.mangoos.Dock"));
     app.setQuitOnLastWindowClosed(false);
     QQuickWindow::setDefaultAlphaBuffer(true);
 

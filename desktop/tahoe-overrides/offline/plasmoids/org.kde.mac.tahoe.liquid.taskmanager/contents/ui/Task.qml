@@ -112,7 +112,7 @@ PlasmaCore.ToolTipArea {
     readonly property bool highlighted: (inPopup && activeFocus) || (!inPopup && containsMouse)
         || (task.contextMenu && task.contextMenu.status === PlasmaExtras.Menu.Open)
         || (!!tasksRoot.groupDialog && tasksRoot.groupDialog.visualParent === task)
-    // MacZite: macOS magnification, driven by DockMetrics for every Dock
+    // MangoOS: macOS magnification, driven by DockMetrics for every Dock
     // icon at once. Transform the complete delegate so badges, audio/mute
     // controls, progress and indicators stay attached to the icon. Layout
     // geometry is unchanged; the wave only scales and slides the delegates.

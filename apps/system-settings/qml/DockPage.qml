@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Desktop & Dock - macOS layout. The Dock settings live in macziterc [Dock]
-// and the MacZite Dock applies them as they change. KWin's minimize effect
+// Desktop & Dock - macOS layout. The Dock settings live in mangoosrc [Dock]
+// and the MangoOS Dock applies them as they change. KWin's minimize effect
 // and the title bar double-click action are set here too.
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -11,13 +11,13 @@ SettingsPage {
     id: page
     title: i18n("Desktop & Dock")
 
-    readonly property string genieId: host.fileExists("/usr/lib64/qt6/plugins/kwin/effects/plugins/maczite_genie.so")
-        ? "maczite_genie" : "magiclamp"
+    readonly property string genieId: host.fileExists("/usr/lib64/qt6/plugins/kwin/effects/plugins/mangoos_genie.so")
+        ? "mangoos_genie" : "magiclamp"
     property bool loading: true
 
-    function dockValue(key, fallback) { return host.readConfig("macziterc", "Dock", key, fallback); }
+    function dockValue(key, fallback) { return host.readConfig("mangoosrc", "Dock", key, fallback); }
     function setDockValue(key, value) {
-        if (!loading) host.writeConfig("macziterc", "Dock", key, String(value));
+        if (!loading) host.writeConfig("mangoosrc", "Dock", key, String(value));
     }
 
     function reload() {

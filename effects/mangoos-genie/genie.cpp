@@ -1,9 +1,9 @@
 /*
-    MacZite Genie - a macOS-style genie minimize effect for KWin.
+    MangoOS Genie - a macOS-style genie minimize effect for KWin.
 
     Based on KWin's Magic Lamp effect (icon/panel detection and plumbing):
     SPDX-FileCopyrightText: 2008 Martin Gräßlin <mgraesslin@kde.org>
-    SPDX-FileCopyrightText: 2026 MacZite contributors
+    SPDX-FileCopyrightText: 2026 MangoOS contributors
 
     SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -87,7 +87,7 @@ void GenieEffect::reconfigure(ReconfigureFlags)
 {
     KSharedConfig::Ptr config = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
     config->reparseConfiguration(); // the shared instance may predate our settings
-    const KConfigGroup group = config->group(QStringLiteral("Effect-maczite_genie"));
+    const KConfigGroup group = config->group(QStringLiteral("Effect-mangoos_genie"));
     const int ms = group.readEntry("AnimationDuration", 500);
     m_duration = animationTime(std::chrono::milliseconds(ms > 0 ? ms : 500));
     m_curvePhase = std::clamp(group.readEntry("CurvePhase", 0.45), 0.1, 0.8);

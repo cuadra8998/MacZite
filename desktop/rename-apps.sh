@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# MacZite: show apps under their macOS names (Konsole -> Terminal, ...).
+# MangoOS: show apps under their macOS names (Konsole -> Terminal, ...).
 #
 # Writes per-user launcher overrides in ~/.local/share/applications, which
 # take precedence over the system ones. Runs at every login (see
-# /etc/xdg/autostart/maczite-rename-apps.desktop) so overrides follow app
-# updates. Launchers the user created or edited themselves (no MacZite
-# marker) are never touched. Set MACZITE_RENAME_APPS=0 to turn it off.
+# /etc/xdg/autostart/mangoos-rename-apps.desktop) so overrides follow app
+# updates. Launchers the user created or edited themselves (no MangoOS
+# marker) are never touched. Set MANGOOS_RENAME_APPS=0 to turn it off.
 set -euo pipefail
 
-[[ "${MACZITE_RENAME_APPS:-1}" == "0" ]] && exit 0
+[[ "${MANGOOS_RENAME_APPS:-1}" == "0" ]] && exit 0
 
 USER_APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-MARKER="X-MacZite-Renamed=true"
+MARKER="X-MangoOS-Renamed=true"
 
 declare -A NAMES=(
     [org.gnome.Nautilus]="Finder"
@@ -52,12 +52,12 @@ for id in "${!NAMES[@]}"; do
         [[ -e "$target" ]] && { rm -f "$target"; changed=1; }
         continue
     fi
-    tmp="$(mktemp "$USER_APPS/.maczite.XXXXXX")"
+    tmp="$(mktemp "$USER_APPS/.mangoos.XXXXXX")"
     # Rename only the main [Desktop Entry] name; drop its translations so the
     # macOS name shows in every language. Action sections keep their names.
-    # With MacZite's own Finder installed, Nautilus stays only as a helper.
+    # With MangoOS's own Finder installed, Nautilus stays only as a helper.
     hide=0
-    [[ "$id" == org.gnome.Nautilus ]] && command -v maczite-finder >/dev/null && hide=1
+    [[ "$id" == org.gnome.Nautilus ]] && command -v mangoos-finder >/dev/null && hide=1
     awk -v name="${NAMES[$id]}" -v marker="$MARKER" -v hide="$hide" '
         /^\[/ { section = $0 }
         section == "[Desktop Entry]" && /^Name=/      { print "Name=" name; next }
@@ -74,6 +74,21 @@ for id in "${!NAMES[@]}"; do
         changed=1
     fi
 done
+
+# One System Settings: the Tahoe theme's own settings launcher (installed
+# per user by its installer, and rewritten when it updates) stays hidden;
+# its options open from MangoOS System Settings > Appearance > More.
+tahoe="$USER_APPS/org.kde.mac-tahoe-liquid-kde.settings.desktop"
+if [[ -f "$tahoe" ]] && ! grep -qx "NoDisplay=true" "$tahoe"; then
+    tmp="$(mktemp "$USER_APPS/.mangoos.XXXXXX")"
+    awk '
+        /^\[/ { main = ($0 == "[Desktop Entry]") }
+        main && /^NoDisplay=/ { next }
+        { print }
+        $0 == "[Desktop Entry]" { print "NoDisplay=true" }
+    ' "$tahoe" > "$tmp" && mv "$tmp" "$tahoe"
+    changed=1
+fi
 
 if (( changed )); then
     command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 >/dev/null 2>&1 || true

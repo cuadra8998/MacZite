@@ -168,4 +168,31 @@ SettingsPage {
             }
         }
     }
+
+    // Options the Tahoe theme still keeps in its own panels, until MangoOS
+    // has native pages for them; they open from here so there is one
+    // Settings app.
+    SettingsGroup {
+        title: i18n("More")
+        Repeater {
+            model: [
+                { label: i18n("Icons & Fonts"), section: "theme" },
+                { label: i18n("Window Style"), description: i18n("Buttons, shadows and glass"), section: "windows" },
+                { label: i18n("Desktop Widgets"), section: "desktop" },
+                { label: i18n("Startup & Display"), description: i18n("Boot animation and OLED protection"), section: "startup" },
+            ]
+            delegate: SettingsRow {
+                id: moreRow
+                required property var modelData
+                required property int index
+                label: modelData.label
+                description: modelData.description || ""
+                separator: index > 0
+                QQC2.Button {
+                    text: i18n("Open…")
+                    onClicked: host.launch("sh", ["-c", "PATH=\"$HOME/.local/bin:$PATH\" exec mac-tahoe-settings --section=" + moreRow.modelData.section])
+                }
+            }
+        }
+    }
 }

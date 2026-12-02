@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MacZite: Spotlight magnifier for the menu bar. Opens Tahoe's floating
+// MangoOS: Spotlight magnifier for the menu bar. Opens Tahoe's floating
 // search (the same as Alt+Space). Uses Tahoe's PanelButton so it matches
 // the neighbouring menu bar icons.
 import QtQuick

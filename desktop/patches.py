@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MacZite's patches to the Tahoe installer checkout (src/ folder).
+"""MangoOS's patches to the Tahoe installer checkout (src/ folder).
 
 Usage: patches.py <checkout>/src
 
@@ -18,9 +18,9 @@ PATCHES = [
     # goes through a symlink, so resolve the user's home to its real path.
     ("scripts/cli.py", "/home -> /var/home",
      "user_home = pwd.getpwuid(sudo_uid).pw_dir",
-     "user_home = os.path.realpath(pwd.getpwuid(sudo_uid).pw_dir)  # MacZite: /home is a symlink on atomic Fedora"),
+     "user_home = os.path.realpath(pwd.getpwuid(sudo_uid).pw_dir)  # MangoOS: /home is a symlink on atomic Fedora"),
 
-    # The boot splash is built into the MacZite image (initramfs); the
+    # The boot splash is built into the MangoOS image (initramfs); the
     # installer's own dracut rebuild into /boot fails on Bazzite.
     ("scripts/installer_choices.py", "no boot splash on Bazzite",
      "nautilus_bookmarks=True, plymouth=True,",
@@ -37,7 +37,7 @@ PATCHES = [
      "recent apps setting (schema)",
      '    <entry name="dockMagnification" type="Int">\n',
      '    <entry name="showRecentApps" type="Bool">\n'
-     '      <label>MacZite: show suggested and recent apps after the Dock divider.</label>\n'
+     '      <label>MangoOS: show suggested and recent apps after the Dock divider.</label>\n'
      '      <default>false</default>\n'
      '    </entry>\n'
      '    <entry name="dockMagnification" type="Int">\n'),
@@ -49,7 +49,7 @@ PATCHES = [
      "recent apps setting (Dock divider)",
      "    readonly property var excluded: manager?.visibleAppIds || []\n",
      "    readonly property var excluded: manager?.visibleAppIds || []\n"
-     "    // MacZite: recent apps are optional (Settings > Dock > Behavior).\n"
+     "    // MangoOS: recent apps are optional (Settings > Dock > Behavior).\n"
      "    readonly property var managerConfig: manager ? manager.Plasmoid.configuration : null\n"
      "    readonly property bool showRecentApps: managerConfig ? managerConfig.showRecentApps === true : false\n"
      "    onShowRecentAppsChanged: Qt.callLater(updateRecentApps)\n"),
@@ -63,13 +63,13 @@ PATCHES = [
     # orphaned item without a .trashinfo record was left behind.
     (TRASH, "Trash state follows real trash records",
      '"ls -1A \\"$HOME/.local/share/Trash/files/\\" 2>/dev/null | wc -l"',
-     '"ls -1A \\"$HOME/.local/share/Trash/info/\\" 2>/dev/null | grep -c \'\\\\.trashinfo$\'"  // MacZite: count trash records like file managers do'),
+     '"ls -1A \\"$HOME/.local/share/Trash/info/\\" 2>/dev/null | grep -c \'\\\\.trashinfo$\'"  // MangoOS: count trash records like file managers do'),
 
     # Trash: macOS plays a sound when the Trash is emptied.
     (TRASH, "empty-trash sound (command)",
      "    property bool containsAcceptableDrag: false\n",
      "    property bool containsAcceptableDrag: false\n"
-     "    // MacZite: macOS plays a sound when the Trash is emptied.\n"
+     "    // MangoOS: macOS plays a sound when the Trash is emptied.\n"
      "    readonly property string emptySoundCmd: \"sh -c 't=$(kreadconfig6 --file kdeglobals --group Sounds --key Theme); "
      "f=\\\"$HOME/.local/share/sounds/$t/stereo/trash-empty.oga\\\"; "
      "if [ -f \\\"$f\\\" ]; then pw-play \\\"$f\\\"; else canberra-gtk-play -i trash-empty; fi'\"\n"),
@@ -78,11 +78,11 @@ PATCHES = [
     ("offline/layouts/mac-tahoe.js", "no tray overflow arrow",
      '    tray.writeConfig("iconSpacing", 3);\n',
      '    tray.writeConfig("iconSpacing", 3);\n'
-     '    // MacZite: macOS shows app status icons directly; no overflow arrow.\n'
+     '    // MangoOS: macOS shows app status icons directly; no overflow arrow.\n'
      '    tray.writeConfig("hiddenItems", "");\n'
      '    tray.writeConfig("showAllItems", true);\n'),
 
-    # About This Mac: bundle the laptop picture used by MacZite's AboutWindow.qml.
+    # About This Mac: bundle the laptop picture used by MangoOS's AboutWindow.qml.
     ("offline/plasmoids/org.kde.mac.tahoe.liquid.globalmenu/CMakeLists.txt",
      "About This Mac laptop picture",
      "        qml/about-computer.svg\n",
@@ -92,7 +92,7 @@ PATCHES = [
      "                if (n !== root.trashCount) {\n                    root.trashCount = n;\n",
      "                if (n !== root.trashCount) {\n"
      "                    if (root.trashCount > 0 && n === 0) {\n"
-     "                        executable.exec(root.emptySoundCmd);  // MacZite\n"
+     "                        executable.exec(root.emptySoundCmd);  // MangoOS\n"
      "                    }\n"
      "                    root.trashCount = n;\n"),
     # macOS Dock magnification goes far past Tahoe's 150% limit (the
@@ -109,12 +109,12 @@ PATCHES = [
      'RANGES = {"dockMagnification": (100, 150),',
      'RANGES = {"dockMagnification": (100, 250),'),
     # macOS shows an app's own app menu under its bold name. Qt apps such as
-    # MacZite's Finder export it as a first menu titled with the app's name;
+    # MangoOS's Finder export it as a first menu titled with the app's name;
     # fold that into the name's menu instead of listing the name twice.
     ("offline/plasmoids/org.kde.mac.tahoe.liquid.globalmenu/appmenumodel.h", "app menu under the app name (declarations)",
      "    QMenu *finderTitleMenu() const;\n",
      "    QMenu *finderTitleMenu() const;\n"
-     "    // MacZite: the app's own first menu when it is titled with the app's name.\n"
+     "    // MangoOS: the app's own first menu when it is titled with the app's name.\n"
      "    QMenu *applicationMenu() const;\n"
      "    int appMenuOffset() const;\n"),
     ("offline/plasmoids/org.kde.mac.tahoe.liquid.globalmenu/appmenumodel.cpp", "app menu under the app name (row count)",
@@ -166,7 +166,7 @@ OVERRIDES = pathlib.Path(__file__).resolve().parent / "tahoe-overrides"
 
 
 def apply_overrides(root: pathlib.Path) -> None:
-    """Copy MacZite's replacement files (tahoe-overrides/, laid out like
+    """Copy MangoOS's replacement files (tahoe-overrides/, laid out like
     Tahoe's src/) over the checkout, for changes too large for a snippet."""
     if not OVERRIDES.is_dir():
         return
@@ -191,7 +191,7 @@ def main() -> int:
         if new in text:
             continue
         if old not in text:
-            print(f"MacZite: could not apply patch '{label}' to {name}", file=sys.stderr)
+            print(f"MangoOS: could not apply patch '{label}' to {name}", file=sys.stderr)
             return 1
         path.write_text(text.replace(old, new, 1))
         print(f"==> Patched installer: {label}")

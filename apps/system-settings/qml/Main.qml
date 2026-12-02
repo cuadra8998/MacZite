@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MacZite System Settings - macOS-style window: sidebar on the left,
-// the selected page on the right. Pages are either MacZite's own (QML in
+// MangoOS System Settings - macOS-style window: sidebar on the left,
+// the selected page on the right. Pages are either MangoOS's own (QML in
 // this app), KDE settings pages embedded in place, or classic KDE pages
 // opened in their own window.
 import QtQuick
@@ -22,9 +22,9 @@ Kirigami.ApplicationWindow {
     pageStack.columnView.columnResizeMode: Kirigami.ColumnView.SingleColumn
     pageStack.defaultColumnWidth: width
 
-    // kind: "page" = MacZite QML page, "kcm" = embedded KDE page,
+    // kind: "page" = MangoOS QML page, "kcm" = embedded KDE page,
     //       "external" = classic KDE page in its own window,
-    //       "tahoe" = Tahoe Liquid KDE settings section (until MacZite's own page exists)
+    //       "tahoe" = Tahoe Liquid KDE settings section (until MangoOS's own page exists)
     readonly property var sections: [
         { header: true, title: "" },
         { id: "wifi", title: i18n("Wi-Fi"), icon: "network-wireless-symbolic", color: "#1e88f6", kind: "kcm", target: "kcm_mobile_wifi", fallback: "kcm_networkmanagement" },
@@ -96,16 +96,80 @@ Kirigami.ApplicationWindow {
             pageStack.push(module.subPage(i));
     }
 
+    // A page inside the current section (General > Software Update): one of
+    // ours (a .qml file) or a KDE page, pushed on top with a back button.
+    function openSubpage(target, title) {
+        while (pageStack.depth > 1)
+            pageStack.pop();
+        if (String(target).endsWith(".qml")) {
+            pageStack.push(Qt.resolvedUrl(target), { host: moduleHost });
+            return;
+        }
+        if (moduleHost.isWidgetModule(target)) {
+            moduleHost.openExternal(target);
+            return;
+        }
+        const module = moduleHost.load(target);
+        if (!module) {
+            pageStack.push(Qt.resolvedUrl("MissingPage.qml"), { title: title, message: moduleHost.lastError() });
+            return;
+        }
+        currentModule = module;
+        pageStack.push(module.mainUi);
+    }
+
     Connections {
         target: window.currentModule
         function onPagePushed(page) { pageStack.push(page); }
         function onPageRemoved() { pageStack.pop(); }
     }
 
-    Component.onCompleted: {
-        const wanted = startPage || "general";
-        select(sections.find(s => s.id === wanted) || sections.find(s => s.id === "general"));
+    // Open a page by our id ("dock"), a KDE page id ("kcm_kscreen", or
+    // "kscreen" as KDE also accepts), or any other installed KDE page, which
+    // then opens on its own (it has no place in the sidebar).
+    // Pages inside General, for links like "general/softwareupdate".
+    readonly property var generalPages: ({
+        about: "AboutPage.qml", softwareupdate: "SoftwareUpdatePage.qml", storage: "StoragePage.qml",
+        datetime: "DateTimePage.qml", language: "kcm_regionandlang", loginitems: "kcm_autostart",
+        sharing: "SharingPage.qml", startupdisk: "StartupDiskPage.qml",
+    })
+    function openPage(wanted) {
+        const [top, sub] = String(wanted || "").split("/");
+        if (top === "general" && sub && generalPages[sub]) {
+            openPage("general");
+            openSubpage(generalPages[sub], "");
+            return;
+        }
+        const id = String(wanted || "").replace(/\.desktop$/, "");
+        const plain = sections.filter(s => !s.header);
+        let section = id === "" ? null
+            : plain.find(s => s.id === id || s.target === id || s.fallback === id)
+              || plain.find(s => s.target === "kcm_" + id || s.fallback === "kcm_" + id);
+        if (!section && id !== "") {
+            const plugin = moduleHost.moduleName(id) ? id : moduleHost.moduleName("kcm_" + id) ? "kcm_" + id : "";
+            if (plugin) {
+                if (moduleHost.isWidgetModule(plugin)) {
+                    moduleHost.openExternal(plugin);
+                    return;
+                }
+                section = { id: plugin, title: moduleHost.moduleName(plugin), kind: "kcm", target: plugin };
+            }
+        }
+        if (section)
+            select(section);
+        else if (!currentSection)
+            select(plain.find(s => s.id === "general"));
+        window.show();
+        window.raise();
+        window.requestActivate();
     }
+
+    Connections {
+        target: settingsBus
+        function onPageRequested(page) { window.openPage(page); }
+    }
+
+    Component.onCompleted: openPage(startPage || "general")
 
     globalDrawer: Kirigami.OverlayDrawer {
         id: sidebar

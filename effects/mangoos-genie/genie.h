@@ -1,9 +1,9 @@
 /*
-    MacZite Genie - a macOS-style genie minimize effect for KWin.
+    MangoOS Genie - a macOS-style genie minimize effect for KWin.
 
     Based on KWin's Magic Lamp effect:
     SPDX-FileCopyrightText: 2008 Martin Gräßlin <mgraesslin@kde.org>
-    SPDX-FileCopyrightText: 2026 MacZite contributors
+    SPDX-FileCopyrightText: 2026 MangoOS contributors
 
     SPDX-License-Identifier: GPL-2.0-or-later
 */

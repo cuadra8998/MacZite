@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MacZite: macOS Tahoe-style menu bar battery.
+// MangoOS: macOS Tahoe-style menu bar battery.
 // Thin outlined body that fills to the exact charge level, a small nub,
 // a bolt while plugged in, red when low, and an optional "72%" label to the
 // left (right-click > Show Percentage, off by default like macOS).

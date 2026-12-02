@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MacZite Finder - a macOS 26 Finder built on KDE's file libraries (KIO).
+// MangoOS Finder - a macOS 26 Finder built on KDE's file libraries (KIO).
 // The first instance owns the desktop and stays running (like macOS);
 // later launches ask it for a window over D-Bus and exit.
 #include <QApplication>
@@ -27,6 +27,8 @@
 #include "placesmodel.h"
 #include "thumbnails.h"
 
+#include <sys/prctl.h>
+
 // SIGTERM/SIGINT/SIGHUP arrive here and are handed to the event loop, so
 // Finder can fade the desktop out before it goes.
 static int s_signalPipe[2];
@@ -42,10 +44,12 @@ int main(int argc, char *argv[])
     QLoggingCategory::setFilterRules(QStringLiteral("qt.svg.draw=false"));
     QQuickWindow::setDefaultAlphaBuffer(true);
     QApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("maczite-finder"));
+    // The process is called "Finder", as on macOS (Activity Monitor, top, ps).
+    prctl(PR_SET_NAME, "Finder", 0, 0, 0);
+    app.setApplicationName(QStringLiteral("mangoos-finder"));
     app.setApplicationDisplayName(QStringLiteral("Finder"));
-    app.setOrganizationDomain(QStringLiteral("maczite.org"));
-    app.setDesktopFileName(QStringLiteral("org.maczite.Finder"));
+    app.setOrganizationDomain(QStringLiteral("mangoos.org"));
+    app.setDesktopFileName(QStringLiteral("org.mangoos.Finder"));
     QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
 
     QCommandLineParser parser;
@@ -61,10 +65,10 @@ int main(int argc, char *argv[])
 
     // Already running? Hand the request over.
     QDBusConnection bus = QDBusConnection::sessionBus();
-    if (!bus.registerService(QStringLiteral("org.maczite.Finder"))) {
+    if (!bus.registerService(QStringLiteral("org.mangoos.Finder"))) {
         if (!parser.isSet(desktopOption)) {
-            auto call = QDBusMessage::createMethodCall(QStringLiteral("org.maczite.Finder"), QStringLiteral("/Finder"),
-                QStringLiteral("org.maczite.Finder"), parser.isSet(settingsOption) ? QStringLiteral("ShowSettings") : QStringLiteral("OpenWindow"));
+            auto call = QDBusMessage::createMethodCall(QStringLiteral("org.mangoos.Finder"), QStringLiteral("/Finder"),
+                QStringLiteral("org.mangoos.Finder"), parser.isSet(settingsOption) ? QStringLiteral("ShowSettings") : QStringLiteral("OpenWindow"));
             if (!parser.isSet(settingsOption))
                 call << start.toString();
             bus.call(call, QDBus::Block, 5000);
@@ -98,7 +102,7 @@ int main(int argc, char *argv[])
             sigaction(sig, &action, nullptr);
     }
 
-    qmlRegisterType<FolderModel>("org.maczite.finder", 1, 0, "FolderModel");
+    qmlRegisterType<FolderModel>("org.mangoos.finder", 1, 0, "FolderModel");
     QQmlApplicationEngine engine;
     FinderHost host(QUrl{});
     PlacesModel places;

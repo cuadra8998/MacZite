@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MacZite System Settings: loads KDE settings pages (KCMs) for the QML UI.
+// MangoOS System Settings: loads KDE settings pages (KCMs) for the QML UI.
 #pragma once
 
 #include <QHash>
+#include <QJSValue>
 #include <QObject>
 #include <QPointer>
 #include <QVariantMap>
@@ -24,6 +25,8 @@ public:
     Q_INVOKABLE QString lastError() const { return m_lastError; }
     // True if the id exists as a classic (QWidget) page.
     Q_INVOKABLE bool isWidgetModule(const QString &pluginId) const;
+    // The page's own name ("Night Light") for pages opened by plugin id.
+    Q_INVOKABLE QString moduleName(const QString &pluginId) const;
     // Open a page in its own window (kcmshell6).
     Q_INVOKABLE void openExternal(const QString &pluginId) const;
     // Run a program and parse its JSON output (used for About data).
@@ -32,8 +35,11 @@ public:
     Q_INVOKABLE QString runText(const QString &program, const QStringList &args = {}) const;
     // Start a program without waiting.
     Q_INVOKABLE void launch(const QString &program, const QStringList &args = {}) const;
+    // Run without blocking the window; callback(exitCode, stdout, stderr).
+    // A run that never finishes is stopped after timeoutMs (0: never).
+    Q_INVOKABLE void runAsync(const QString &program, const QStringList &args, const QJSValue &callback, int timeoutMs = 120000);
 
-    // ── Plasma, KConfig and KWin (used by MacZite's own pages) ──
+    // ── Plasma, KConfig and KWin (used by MangoOS's own pages) ──
     // Run a Plasma shell script (panels(), widgets, ...) and return what it print()s.
     Q_INVOKABLE QString plasmaScript(const QString &script) const;
     // Read/write a KDE config file; nested groups are separated with "/".

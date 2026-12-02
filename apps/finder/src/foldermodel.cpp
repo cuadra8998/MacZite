@@ -82,16 +82,16 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
     case UrlRole:
         // In a tag folder, items are links: act on the real files.
         // (also Macintosh HD's Applications, Library, System and Users).
-        if (item.isLink() && item.localPath().contains(QLatin1String("/maczite/")))
+        if (item.isLink() && item.localPath().contains(QLatin1String("/mangoos/")))
             return QUrl::fromLocalFile(item.linkDest());
         return item.url();
     case IconRole:
-        if (item.isLink() && item.localPath().contains(QLatin1String("/maczite/Macintosh HD/")))
+        if (item.isLink() && item.localPath().contains(QLatin1String("/mangoos/Macintosh HD/")))
             return item.text() == QLatin1String("Library") ? QStringLiteral("folder-library") : QStringLiteral("folder");
         return item.iconName();
     case GlyphRole:
         // macOS's engraved symbols on its special folders.
-        if (item.isLink() && item.localPath().contains(QLatin1String("/maczite/Macintosh HD/"))) {
+        if (item.isLink() && item.localPath().contains(QLatin1String("/mangoos/Macintosh HD/"))) {
             const QString name = item.text();
             if (name == QLatin1String("Applications")) return QStringLiteral("view-app-grid-symbolic");
             if (name == QLatin1String("System")) return QStringLiteral("preferences-system-symbolic");

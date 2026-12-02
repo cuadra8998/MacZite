@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tahoe boot splash (Apple logo + progress bar) for MacZite.
+# Tahoe boot splash (Apple logo + progress bar) for MangoOS.
 #
 # On Bazzite the initramfs ships inside the image, so the Tahoe installer
 # cannot activate its Plymouth theme on the running system. Do it here:

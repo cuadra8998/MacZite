@@ -1,11 +1,11 @@
 {
     "KPackageStructure": "Plasma/Applet",
     "KPlugin": {
-        "Authors": [ { "Name": "MacZite" } ],
+        "Authors": [ { "Name": "MangoOS" } ],
         "Category": "Utilities",
         "Description": "Spotlight search icon for the menu bar",
         "Icon": "search",
-        "Id": "org.maczite.spotlight",
+        "Id": "org.mangoos.spotlight",
         "License": "GPL-3.0",
         "Name": "Spotlight",
         "Version": "1.0"

@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=MacZite Dock
+Name=MangoOS Dock
 Comment=The macOS-style Dock
-Exec=maczite-dock
+Exec=mangoos-dock
 Icon=preferences-desktop
 NoDisplay=true
 X-KDE-Wayland-Interfaces=org_kde_plasma_window_management,org_kde_plasma_activation_feedback,zkde_screencast_unstable_v1

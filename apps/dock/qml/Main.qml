@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MacZite Dock - the macOS Dock in one layer-shell window. The window is a
+// MangoOS Dock - the macOS Dock in one layer-shell window. The window is a
 // full-width transparent strip; only the glass (and the magnified icons
 // while hovering, and an open menu) take input. Magnification, resizing,
 // reordering and the glass shapes are all animated here, in one window, so
@@ -22,7 +22,7 @@ Window {
     width: Screen.width
     height: 640
 
-    // ---- Settings (macziterc [Dock], live) ----------------------------------
+    // ---- Settings (mangoosrc [Dock], live) ----------------------------------
     function sane(value, fallback, low, high) {
         const n = Number(value);
         return isFinite(n) ? Math.max(low, Math.min(high, n)) : fallback;
@@ -539,7 +539,7 @@ Window {
             slotIndex: index
             source: model.decoration
             // Finder is always running (it is the desktop), like macOS.
-            readonly property bool isFinder: /^preferred:\/\/filemanager|org\.maczite\.Finder/.test(String(launcherUrl))
+            readonly property bool isFinder: /^preferred:\/\/filemanager|org\.mangoos\.Finder/.test(String(launcherUrl))
             running: (isWindow || isFinder) && dock.indicators
             bouncing: model.IsDemandingAttention === true || (model.IsStartup === true && dock.animateLaunch)
         }

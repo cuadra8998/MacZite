@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(maczite_genie LANGUAGES CXX)
+project(mangoos_genie LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,7 +23,7 @@ find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Widgets DBus Quick OpenGL)
 find_package(KF6 REQUIRED COMPONENTS Config)
 find_package(KWin REQUIRED COMPONENTS kwineffects)
 
-add_library(maczite_genie MODULE genie.cpp main.cpp)
-target_link_libraries(maczite_genie PRIVATE KWin::kwin KF6::ConfigCore Qt6::Core Qt6::Gui)
+add_library(mangoos_genie MODULE genie.cpp main.cpp)
+target_link_libraries(mangoos_genie PRIVATE KWin::kwin KF6::ConfigCore Qt6::Core Qt6::Gui)
 
-install(TARGETS maczite_genie DESTINATION ${KDE_INSTALL_PLUGINDIR}/kwin/effects/plugins)
+install(TARGETS mangoos_genie DESTINATION ${KDE_INSTALL_PLUGINDIR}/kwin/effects/plugins)

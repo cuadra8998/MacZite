@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MacZite About This Mac data: Tahoe's collector plus macOS-style fields.
+"""MangoOS About This Mac data: Tahoe's collector plus macOS-style fields.
 
 Runs ``mac-tahoe-about-info`` and adds:
   family     model name for the title       ("Vivobook 15", like "MacBook Pro")
@@ -8,7 +8,7 @@ Runs ``mac-tahoe-about-info`` and adds:
   processor  macOS-style processor line     ("1.5 GHz 6-Core Intel Core 5 315")
   graphics   de-duplicated vendor words     ("Intel Graphics")
   disk_name  startup volume name            ("Bazzite")
-  os_label   row label for the OS           ("MacZite")
+  os_label   row label for the OS           ("MangoOS")
   os_version row value                      ("Bazzite 45.20261125")
 """
 from __future__ import annotations
@@ -111,16 +111,22 @@ def main() -> None:
     release = os_release()
     os_name = release.get("NAME") or info.get("os") or "Linux"
     version = re.sub(r"\s*\(.*\)", "", release.get("VERSION", "")).strip()
-    image = "MacZite" if Path("/usr/share/maczite").is_dir() else os_name
+    image = "MangoOS" if Path("/usr/share/mangoos").is_dir() else os_name
 
     info["family"] = family(info)
     info["subtitle"] = ", ".join(p for p in (screen_inches(), str(info.get("year") or "")) if p)
     info["laptop"] = read(DMI / "chassis_type") in LAPTOP_CHASSIS
     info["processor"] = processor(info)
     info["graphics"] = dedupe_words(info.get("graphics", ""))
-    info["disk_name"] = disk_name(os_name)
+    # As on macOS: the startup disk is "Macintosh HD" (as in Finder and
+    # Storage), and the OS row is the name with its own version.
+    info["disk_name"] = "Macintosh HD" if image == "MangoOS" else disk_name(os_name)
     info["os_label"] = image
-    info["os_version"] = f"{os_name} {version}".strip()
+    own = read(Path("/usr/share/mangoos/version")).strip()
+    if image == "MangoOS":
+        info["os_version"] = own if own and own != "dev" else version
+    else:
+        info["os_version"] = f"{os_name} {version}".strip()
     print(json.dumps(info))
 
 

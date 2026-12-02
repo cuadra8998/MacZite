@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Finder Settings (Ctrl+,): General, Tags, Sidebar and Advanced, as on macOS.
-// Every switch applies at once; the values live in macziterc [Finder].
+// Every switch applies at once; the values live in mangoosrc [Finder].
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts

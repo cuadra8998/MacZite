@@ -23,7 +23,7 @@ PlasmaCore.Dialog {
 	type: PlasmaCore.Dialog.AppletPopup
 	flags: Qt.WindowStaysOnTopHint
 
-	// MacZite: macOS Tahoe Spotlight. The window has no frame; its glass is a
+	// MangoOS: macOS Tahoe Spotlight. The window has no frame; its glass is a
 	// set of animated shapes (capsule + four scope circles) that pinch apart
 	// when it opens and flow back into one panel for results.
 	readonly property bool spotlight: floatingSearch

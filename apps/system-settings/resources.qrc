@@ -3,6 +3,13 @@
   <qresource prefix="/">
     <file>qml/Main.qml</file>
     <file>qml/GeneralPage.qml</file>
+    <file>qml/AboutPage.qml</file>
+    <file>qml/SettingsLinkRow.qml</file>
+    <file>qml/SoftwareUpdatePage.qml</file>
+    <file>qml/StoragePage.qml</file>
+    <file>qml/DateTimePage.qml</file>
+    <file>qml/SharingPage.qml</file>
+    <file>qml/StartupDiskPage.qml</file>
     <file>qml/MissingPage.qml</file>
     <file>qml/SettingsPage.qml</file>
     <file>qml/SettingsGroup.qml</file>

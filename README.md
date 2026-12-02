@@ -1,11 +1,11 @@
-# MacZite
+# MangoOS
 
 **The mac look, better gaming.**
 
 <img width="1920" height="1079" alt="Screenshot_20261201_215227" src="https://github.com/user-attachments/assets/6e17befc-002b-4c74-8995-2af4c9a75183" />
 
 
-MacZite is [Bazzite](https://bazzite.gg) with the
+MangoOS is [Bazzite](https://bazzite.gg) with the
 [macOS Tahoe Liquid KDE](https://github.com/lestercorderomurillo/macos-tahoe-liquid-kde)
 shell built in: the Liquid Glass dock, menu bar, Launchpad, Control Center,
 glass effects and macOS-style apps, on top of everything Bazzite gives you for
@@ -17,10 +17,10 @@ gaming.
 
 ## Download
 
-MacZite is published as a bootable container image on the GitHub Container
+MangoOS is published as a bootable container image on the GitHub Container
 Registry. A new build comes out every day, on top of the latest Bazzite:
 
-**[ghcr.io/cuadra8998/maczite](https://github.com/cuadra8998/MacZite/pkgs/container/maczite)**
+**[ghcr.io/cuadra8998/mangoos](https://github.com/cuadra8998/MangoOS/pkgs/container/mangoos)**
 
 | Tag | What it is |
 | --- | --- |
@@ -28,13 +28,13 @@ Registry. A new build comes out every day, on top of the latest Bazzite:
 | `YYYYMMDD` (e.g. `20261130`) | A fixed snapshot of that day's build. Use this to pin a version. |
 
 All tags are listed on the
-[package page](https://github.com/cuadra8998/MacZite/pkgs/container/maczite).
+[package page](https://github.com/cuadra8998/MangoOS/pkgs/container/mangoos).
 You don't download a file: you switch an existing Bazzite install over to the
 image with `rpm-ostree` (see [Install](#install)). To pin a snapshot instead of
 following `latest`:
 
 ```bash
-rpm-ostree rebase ostree-unverified-registry:ghcr.io/cuadra8998/maczite:20261130
+rpm-ostree rebase ostree-unverified-registry:ghcr.io/cuadra8998/mangoos:20261130
 ```
 
 ## Why a custom image?
@@ -44,7 +44,7 @@ update replaces it. The Tahoe installer expects a regular distro where it can
 `dnf install` its dependencies and copy its compiled dock, menu and KWin
 effects into `/usr`, so it cannot run on stock Bazzite.
 
-MacZite moves those system parts into the image itself:
+MangoOS moves those system parts into the image itself:
 
 | Where | What |
 | --- | --- |
@@ -56,10 +56,10 @@ Both sides use the same pinned Tahoe commit (`TAHOE_COMMIT` in the
 
 ## Install
 
-1. **Rebase** to MacZite and reboot:
+1. **Rebase** to MangoOS and reboot:
 
    ```bash
-   rpm-ostree rebase ostree-unverified-registry:ghcr.io/cuadra8998/maczite:latest
+   rpm-ostree rebase ostree-unverified-registry:ghcr.io/cuadra8998/mangoos:latest
    systemctl reboot
    ```
 
@@ -67,7 +67,7 @@ Both sides use the same pinned Tahoe commit (`TAHOE_COMMIT` in the
    temporarily, then opens the Tahoe installer; choose **Express**):
 
    ```bash
-   maczite-desktop-install
+   mangoos-desktop-install
    ```
 
 3. **Reboot** once the installer finishes.
@@ -83,9 +83,9 @@ rpm-ostree rebase ostree-image-signed:docker://ghcr.io/ublue-os/bazzite:stable
 ## Building locally
 
 ```bash
-podman build -t localhost/maczite:latest .
-podman save --format oci-archive -o maczite.ociarchive localhost/maczite:latest
-rpm-ostree rebase ostree-unverified-image:oci-archive:$PWD/maczite.ociarchive
+podman build -t localhost/mangoos:latest .
+podman save --format oci-archive -o mangoos.ociarchive localhost/mangoos:latest
+rpm-ostree rebase ostree-unverified-image:oci-archive:$PWD/mangoos.ociarchive
 ```
 
 ## Updates
@@ -101,7 +101,7 @@ then rerun `desktop-install.sh` after updating.
 
 - [Bazzite](https://github.com/ublue-os/bazzite) by Universal Blue
 - [macOS Tahoe Liquid KDE](https://github.com/lestercorderomurillo/macos-tahoe-liquid-kde)
-  by Lester Cordero Murillo (GPL-3.0); MacZite only builds and packages it.
+  by Lester Cordero Murillo (GPL-3.0); MangoOS only builds and packages it.
 
-MacZite is an unofficial fan project, not affiliated with Apple, Universal
+MangoOS is an unofficial fan project, not affiliated with Apple, Universal
 Blue or the Tahoe Liquid KDE project.

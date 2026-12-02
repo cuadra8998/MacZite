@@ -1,7 +1,7 @@
 /*
-    About This Computer - MacZite layout matching macOS Tahoe's "About This Mac".
+    About This Computer - MangoOS layout matching macOS Tahoe's "About This Mac".
 
-    Data: ``maczite-about-info`` (Tahoe's ``mac-tahoe-about-info`` plus
+    Data: ``mangoos-about-info`` (Tahoe's ``mac-tahoe-about-info`` plus
     macOS-style fields), falling back to Tahoe's helper alone.
 
     Layout (macOS): solid window, computer picture, model name with a
@@ -41,7 +41,7 @@ Window {
     readonly property string fontFamilyDisplay: useSystemFont ? Kirigami.Theme.defaultFont.family : "SF Pro Display"
 
     property string fetcherCommand:
-        "sh -c 'PATH=\"$HOME/.local/bin:$PATH\"; if command -v maczite-about-info >/dev/null; then exec maczite-about-info; else exec mac-tahoe-about-info; fi'"
+        "sh -c 'PATH=\"$HOME/.local/bin:$PATH\"; if command -v mangoos-about-info >/dev/null; then exec mangoos-about-info; else exec mac-tahoe-about-info; fi'"
 
     property var windowControlPaths: ({})
     readonly property string windowControlPath: windowControlPaths[isDarkTheme ? "Dark" : "Light"] || ""
@@ -389,7 +389,7 @@ Window {
                 font.pixelSize: 10
                 color: aboutWindow.secondaryTextColor
                 opacity: 0.8
-                text: "MacZite · " + translations.i18n("The mac look, better gaming.")
+                text: "MangoOS · " + translations.i18n("The mac look, better gaming.")
                       + (aboutWindow.themeVersionDisplay ? "\nMacTahoe Liquid KDE " + aboutWindow.themeVersionDisplay : "")
             }
 

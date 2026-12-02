@@ -59,7 +59,7 @@ static void track(KJob *job, const QString &verb = QString(), const QList<QUrl> 
 FinderHost::FinderHost(const QUrl &start, QObject *parent)
     : QObject(parent)
     , m_start(start)
-    , m_settings(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/macziterc"), QSettings::IniFormat)
+    , m_settings(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/mangoosrc"), QSettings::IniFormat)
 {
     s_host = this;
     if (!QFile::exists(m_settings.fileName())) m_settings.sync();
@@ -583,7 +583,7 @@ void FinderHost::newFolderWith(const QUrl &dir, const QList<QUrl> &urls) const
 
 QUrl FinderHost::tagFolder(const QString &tag) const
 {
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/maczite/tags/") + tag;
+    const QString base = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/mangoos/tags/") + tag;
     QDir dir(base);
     dir.removeRecursively();
     QDir().mkpath(base);
@@ -611,7 +611,7 @@ QUrl FinderHost::tagFolder(const QString &tag) const
 
 void FinderHost::playSound(const QString &name) const
 {
-    QString file = QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("maczite/sounds/") + name);
+    QString file = QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("mangoos/sounds/") + name);
     if (file.isEmpty()) // the sound theme's (e.g. "trash-empty.oga")
         for (const QString &theme : {QStringLiteral("MacTahoeLiquidKde"), QStringLiteral("ocean"), QStringLiteral("freedesktop")})
             if (!(file = QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("sounds/%1/stereo/%2").arg(theme, name))).isEmpty())
@@ -626,7 +626,7 @@ void FinderHost::hidePlasmaDesktopIcons() const
 {
     // Point Plasma's desktop folder view at an empty folder; Finder draws
     // the Desktop folder's icons and the disks itself.
-    const QString empty = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/maczite/empty-desktop");
+    const QString empty = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/mangoos/empty-desktop");
     QDir().mkpath(empty);
     const QString script = QStringLiteral("for (const d of desktops()) { d.currentConfigGroup = [\"General\"]; "
                                           "if (d.readConfig(\"url\", \"\") !== \"file://%1\") { d.writeConfig(\"url\", \"file://%1\"); d.reloadConfig(); } }").arg(empty);
@@ -636,9 +636,9 @@ void FinderHost::hidePlasmaDesktopIcons() const
 
 void FinderHost::changeWallpaper() const
 {
-    // MacZite System Settings' Wallpaper page, else KDE's.
-    if (!QStandardPaths::findExecutable(QStringLiteral("maczite-system-settings")).isEmpty())
-        QProcess::startDetached(QStringLiteral("maczite-system-settings"), {QStringLiteral("wallpaper")});
+    // MangoOS System Settings' Wallpaper page, else KDE's.
+    if (!QStandardPaths::findExecutable(QStringLiteral("mangoos-system-settings")).isEmpty())
+        QProcess::startDetached(QStringLiteral("mangoos-system-settings"), {QStringLiteral("wallpaper")});
     else
         QProcess::startDetached(QStringLiteral("kcmshell6"), {QStringLiteral("kcm_wallpaper")});
 }
@@ -711,7 +711,7 @@ void FinderHost::stopOperation(int id) const
 QUrl FinderHost::macintoshHD() const
 {
     // A folder of links standing for the disk's top level, like macOS.
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/maczite/Macintosh HD");
+    const QString base = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/mangoos/Macintosh HD");
     QDir().mkpath(base);
     const QString apps = QDir::home().exists(QStringLiteral("Applications")) ? QDir::home().filePath(QStringLiteral("Applications"))
                                                                               : QStringLiteral("/usr/share/applications");
@@ -730,7 +730,7 @@ QUrl FinderHost::macintoshHD() const
 
 static QString jsonPath(const QString &name)
 {
-    return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/maczite/") + name + QStringLiteral(".json");
+    return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/mangoos/") + name + QStringLiteral(".json");
 }
 
 QVariant FinderHost::readJson(const QString &name) const

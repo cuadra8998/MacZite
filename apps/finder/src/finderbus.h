@@ -9,7 +9,7 @@
 class FinderBus : public QObject
 {
     Q_OBJECT
-    Q_CLASSINFO("D-Bus Interface", "org.maczite.Finder")
+    Q_CLASSINFO("D-Bus Interface", "org.mangoos.Finder")
 public:
     using QObject::QObject;
 public Q_SLOTS:

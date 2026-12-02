@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MacZite Dock - small native helpers for the QML Dock: settings, the pinned
+// MangoOS Dock - small native helpers for the QML Dock: settings, the pinned
 // apps, opening URLs and watching the Trash.
 #pragma once
 #include <QFileSystemWatcher>
@@ -20,7 +20,7 @@ public:
     bool trashFull() const { return m_trashFull; }
     Q_INVOKABLE QVariant value(const QString &key, const QVariant &fallback = {}) const;
     Q_INVOKABLE void setValue(const QString &key, const QVariant &value);
-    // Pinned apps: MacZite's own list, else the Tahoe Dock's launchers.
+    // Pinned apps: MangoOS's own list, else the Tahoe Dock's launchers.
     Q_INVOKABLE QStringList launchers() const;
     Q_INVOKABLE void setLaunchers(const QStringList &launchers);
     Q_INVOKABLE void openUrl(const QString &url) const;
@@ -48,7 +48,7 @@ public:
     Q_INVOKABLE double squircleScale(const QVariant &icon);
 Q_SIGNALS:
     void trashChanged();
-    // macziterc changed (System Settings, or another Dock instance).
+    // mangoosrc changed (System Settings, or another Dock instance).
     void settingsChanged();
     void downloadsChanged();
 private:

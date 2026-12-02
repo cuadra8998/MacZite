@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MacZite Finder - the macOS 26 Finder window: a frameless window with its
+// MangoOS Finder - the macOS 26 Finder window: a frameless window with its
 // own traffic lights inside a floating glass sidebar, a capsule toolbar,
 // the folder's contents, and a path bar and status bar at the bottom.
 import QtQuick
@@ -7,7 +7,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Window
 import QtCore
 import org.kde.kirigami as Kirigami
-import org.maczite.finder
+import org.mangoos.finder
 import org.kde.mac.tahoe.launcher as Native
 import Qt.labs.platform as Platform
 import org.kde.purpose as Purpose
@@ -570,7 +570,7 @@ QQC2.ApplicationWindow {
         function onTagsChanged() {
             folder.tagsTouched();
             // Viewing a tag: look again, so newly tagged or untagged files show.
-            const m = String(folder.url).match(/\/maczite\/tags\/([^/]+)$/);
+            const m = String(folder.url).match(/\/mangoos\/tags\/([^/]+)$/);
             if (m) { const url = host.tagFolder(decodeURIComponent(m[1])); folder.url = ""; folder.url = url; }
         }
     }

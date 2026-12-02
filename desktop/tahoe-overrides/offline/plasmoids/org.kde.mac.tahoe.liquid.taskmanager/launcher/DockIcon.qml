@@ -11,7 +11,7 @@ Item {
     property alias active: icon.active
     property bool inPanel: true
     property bool hovered: false
-    // MacZite: sized and moved by DockMetrics' macOS magnification.
+    // MangoOS: sized and moved by DockMetrics' macOS magnification.
     property real magnifyScale: 1
     property real magnifyShift: 0
     property bool magnifyHidden: false

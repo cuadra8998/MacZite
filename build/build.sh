@@ -18,35 +18,42 @@ echo "==> Fetching Tahoe ${TAHOE_COMMIT}"
 git clone --filter=blob:none --no-checkout "$TAHOE_REPO" "$SRC"
 git -C "$SRC" checkout --quiet "$TAHOE_COMMIT"
 
-echo "==> Applying MacZite's changes to Tahoe"
-python3 -I /usr/share/maczite/patches.py "$SRC/src"
-chmod +x /usr/share/maczite/*.py /usr/share/maczite/*.sh
-ln -sf /usr/share/maczite/about-info.py /usr/bin/maczite-about-info
+echo "==> Applying MangoOS's changes to Tahoe"
+python3 -I /usr/share/mangoos/patches.py "$SRC/src"
+chmod +x /usr/share/mangoos/*.py /usr/share/mangoos/*.sh
+ln -sf /usr/share/mangoos/about-info.py /usr/bin/mangoos-about-info
 
 echo "==> Building and installing Tahoe system components"
 python3 -I "$HERE/system-install.py" "$SRC"
 
 bash "$HERE/bootsplash.sh" "$SRC"
 
-echo "==> Building the MacZite Genie minimize effect"
-cmake -S "$HERE/effects/maczite-genie" -B /tmp/maczite-genie-build \
+echo "==> Building the MangoOS Genie minimize effect"
+cmake -S "$HERE/effects/mangoos-genie" -B /tmp/mangoos-genie-build \
     -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
-cmake --build /tmp/maczite-genie-build -j"$(nproc)"
-cmake --install /tmp/maczite-genie-build
-test -f /usr/lib64/qt6/plugins/kwin/effects/plugins/maczite_genie.so
+cmake --build /tmp/mangoos-genie-build -j"$(nproc)"
+cmake --install /tmp/mangoos-genie-build
+test -f /usr/lib64/qt6/plugins/kwin/effects/plugins/mangoos_genie.so
 
 for app in dock system-settings finder; do
-    echo "==> Building MacZite ${app}"
-    cmake -S "$HERE/apps/${app}" -B "/tmp/maczite-${app}-build" \
+    echo "==> Building MangoOS ${app}"
+    cmake -S "$HERE/apps/${app}" -B "/tmp/mangoos-${app}-build" \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
-    cmake --build "/tmp/maczite-${app}-build" -j"$(nproc)"
-    cmake --install "/tmp/maczite-${app}-build"
+    cmake --build "/tmp/mangoos-${app}-build" -j"$(nproc)"
+    cmake --install "/tmp/mangoos-${app}-build"
 done
-test -x /usr/bin/maczite-dock && test -x /usr/bin/maczite-system-settings && test -x /usr/bin/maczite-finder
-test -f /etc/xdg/autostart/org.maczite.Dock.desktop && test -f /etc/xdg/autostart/maczite-finder.desktop
+test -x /usr/bin/mangoos-dock && test -x /usr/bin/mangoos-system-settings && test -x /usr/bin/mangoos-finder
+test -f /etc/xdg/autostart/org.mangoos.Dock.desktop && test -f /etc/xdg/autostart/mangoos-finder.desktop
+
+echo "==> Naming the system MangoOS"
+bash "$HERE/branding.sh"
+
+echo "==> One app per job: hiding duplicates"
+bash "$HERE/one-of-everything.sh"
+grep -q MangoOS /usr/bin/systemsettings
 
 echo "==> Cleaning up"
-rm -rf "$SRC/build" /tmp/tahoe-home /tmp/tahoe-build /tmp/maczite-*-build
+rm -rf "$SRC/build" /tmp/tahoe-home /tmp/tahoe-build /tmp/mangoos-*-build
 chmod -R a+rX "$SRC"   # readable by the desktop-side installer run
 dnf5 clean all
 rm -rf /var/cache/* /var/log/* /var/tmp/* /tmp/tahoe-image-build

@@ -22,7 +22,7 @@ PlasmoidItem {
     readonly property var manager: NativeLauncher.DockMetrics.cells.find(cell =>
         cell.taskManager && cell.panelWindow === root.Window.window)?.applet
     readonly property var excluded: manager?.visibleAppIds || []
-    // MacZite: recent apps are optional (Settings > Dock > Behavior).
+    // MangoOS: recent apps are optional (Settings > Dock > Behavior).
     readonly property var managerConfig: manager ? manager.Plasmoid.configuration : null
     readonly property bool showRecentApps: managerConfig ? managerConfig.showRecentApps === true : false
     onShowRecentAppsChanged: Qt.callLater(updateRecentApps)
@@ -62,7 +62,7 @@ PlasmoidItem {
         function onDataChanged() { Qt.callLater(root.updateRecentApps); }
     }
     Component.onCompleted: Qt.callLater(updateRecentApps)
-    // MacZite: drag the divider up or down to resize the Dock, like macOS.
+    // MangoOS: drag the divider up or down to resize the Dock, like macOS.
     property int resizeStart: 0
     property int resizePending: 0
     property int resizeApplied: 0
@@ -126,7 +126,7 @@ PlasmoidItem {
                 root.resizeTo(Math.max(44, Math.min(120, Math.round(root.resizeStart + startY - y))));
             }
         }
-        // MacZite: the hairline moves with the Dock's magnification wave.
+        // MangoOS: the hairline moves with the Dock's magnification wave.
         property real magnifyScale: 1
         property real magnifyShift: 0
         readonly property bool magnifyFixed: true

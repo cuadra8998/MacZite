@@ -34,8 +34,8 @@ else
     git -C "$CHECKOUT" checkout --quiet "$image_commit"
 fi
 
-# MacZite's fixes to the Tahoe installer (see desktop/patches.py in the repo).
-PATCHES=/usr/share/maczite/patches.py
+# MangoOS's fixes to the Tahoe installer (see desktop/patches.py in the repo).
+PATCHES=/usr/share/mangoos/patches.py
 [[ -f "$PATCHES" ]] || PATCHES="$(dirname "$(realpath "$0")")/desktop/patches.py"
 python3 "$PATCHES" "$CHECKOUT/src"
 HOME="$(realpath "$HOME")"
@@ -51,42 +51,42 @@ cd "$CHECKOUT"
 export MAC_TAHOE_NO_UPDATE_CHECK=true
 ./installer "$@"
 
-# MacZite's own touches on top of Tahoe.
-RENAME=/usr/share/maczite/rename-apps.sh
+# MangoOS's own touches on top of Tahoe.
+RENAME=/usr/share/mangoos/rename-apps.sh
 [[ -f "$RENAME" ]] || RENAME="$(dirname "$(realpath "$0")")/desktop/rename-apps.sh"
 echo "==> Showing apps under their macOS names"
 bash "$RENAME" || true
 
-FONTS=/usr/share/maczite/font-rendering.sh
+FONTS=/usr/share/mangoos/font-rendering.sh
 [[ -f "$FONTS" ]] || FONTS="$(dirname "$(realpath "$0")")/desktop/font-rendering.sh"
 echo "==> Rendering text like macOS (grayscale, unhinted)"
 bash "$FONTS" || true
 
-SPOT=/usr/share/maczite/add-spotlight.sh
+SPOT=/usr/share/mangoos/add-spotlight.sh
 [[ -f "$SPOT" ]] || SPOT="$(dirname "$(realpath "$0")")/desktop/add-spotlight.sh"
 echo "==> Adding Spotlight to the menu bar"
 bash "$SPOT" || true
 
-# MacZite's Finder opens folders (Nautilus stays installed as a helper).
-if command -v maczite-finder >/dev/null; then
+# MangoOS's Finder opens folders (Nautilus stays installed as a helper).
+if command -v mangoos-finder >/dev/null; then
     echo "==> Making Finder the default file manager"
-    xdg-mime default org.maczite.Finder.desktop inode/directory
+    xdg-mime default org.mangoos.Finder.desktop inode/directory
 fi
 
-# The MacZite Dock replaces Tahoe's Plasma dock panel (when it's installed).
-if command -v maczite-dock >/dev/null; then
-    HANDOVER=/usr/share/maczite/dock-handover.sh
+# The MangoOS Dock replaces Tahoe's Plasma dock panel (when it's installed).
+if command -v mangoos-dock >/dev/null; then
+    HANDOVER=/usr/share/mangoos/dock-handover.sh
     [[ -f "$HANDOVER" ]] || HANDOVER="$(dirname "$(realpath "$0")")/desktop/dock-handover.sh"
     bash "$HANDOVER" || true
 fi
 
-if [[ -f /usr/lib64/qt6/plugins/kwin/effects/plugins/maczite_genie.so ]]; then
-    echo "==> Using the MacZite Genie minimize effect"
+if [[ -f /usr/lib64/qt6/plugins/kwin/effects/plugins/mangoos_genie.so ]]; then
+    echo "==> Using the MangoOS Genie minimize effect"
     kwriteconfig6 --file kwinrc --group Plugins --key magiclampEnabled false
     kwriteconfig6 --file kwinrc --group Plugins --key squashEnabled false
-    kwriteconfig6 --file kwinrc --group Plugins --key maczite_genieEnabled true
+    kwriteconfig6 --file kwinrc --group Plugins --key mangoos_genieEnabled true
     # macOS 26: the whole Genie takes about 0.4 s.
-    kwriteconfig6 --file kwinrc --group Effect-maczite_genie --key AnimationDuration 400
+    kwriteconfig6 --file kwinrc --group Effect-mangoos_genie --key AnimationDuration 400
     dbus-send --session --type=method_call --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure || true
 fi
 

@@ -8,7 +8,7 @@ QtObject {
     id: root
     property var cells: []
 
-    // MacZite: macOS Dock magnification. Every Dock icon registers here. The
+    // MangoOS: macOS Dock magnification. Every Dock icon registers here. The
     // pointer sizes each icon with a cosine falloff about three icons wide
     // and the icons move apart. A panel clips anything above its top edge,
     // so the enlarged artwork is drawn in a click-through overlay window over

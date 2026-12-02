@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MacZite System Settings: one macOS-style settings app for the whole system.
+// MangoOS System Settings: one macOS-style settings app for the whole system.
 #include "modulehost.h"
+#include "settingsbus.h"
 
 #include <KLocalizedContext>
 #include <KLocalizedString>
 
 #include <QApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QIcon>
 #include <QQmlComponent>
 #include <QQmlContext>
@@ -13,14 +16,31 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 
+#include <sys/prctl.h>
+
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("maczite-system-settings"));
+    // The process is called "System Settings", as on macOS (Activity Monitor, top, ps).
+    prctl(PR_SET_NAME, "System Settings", 0, 0, 0);
+    app.setApplicationName(QStringLiteral("mangoos-system-settings"));
     app.setApplicationDisplayName(QStringLiteral("System Settings"));
-    app.setDesktopFileName(QStringLiteral("org.maczite.SystemSettings"));
+    app.setDesktopFileName(QStringLiteral("org.mangoos.SystemSettings"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("preferences-system")));
-    KLocalizedString::setApplicationDomain("maczite-system-settings");
+    KLocalizedString::setApplicationDomain("mangoos-system-settings");
+    // Already open? Show the page there and leave.
+    const QString page = app.arguments().value(1);
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.registerService(QStringLiteral("org.mangoos.SystemSettings"))) {
+        auto call = QDBusMessage::createMethodCall(QStringLiteral("org.mangoos.SystemSettings"), QStringLiteral("/SystemSettings"),
+                                                   QStringLiteral("org.mangoos.SystemSettings"), QStringLiteral("ShowPage"));
+        call << page;
+        bus.call(call, QDBus::Block, 5000);
+        return 0;
+    }
+    SettingsBus settingsBus;
+    bus.registerObject(QStringLiteral("/SystemSettings"), &settingsBus, QDBusConnection::ExportScriptableSlots);
+
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
 
@@ -29,8 +49,8 @@ int main(int argc, char *argv[])
     engine->rootContext()->setContextObject(new KLocalizedContext(engine.get()));
     ModuleHost host(engine);
     engine->rootContext()->setContextProperty(QStringLiteral("moduleHost"), &host);
-    engine->rootContext()->setContextProperty(QStringLiteral("startPage"),
-                                              app.arguments().value(1));
+    engine->rootContext()->setContextProperty(QStringLiteral("startPage"), page);
+    engine->rootContext()->setContextProperty(QStringLiteral("settingsBus"), &settingsBus);
 
     QQmlComponent component(engine.get(), QUrl(QStringLiteral("qrc:/qml/Main.qml")));
     QObject *root = component.create();

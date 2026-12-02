@@ -93,7 +93,7 @@ PlasmoidItem {
         }
     }
 
-    // MacZite: macOS magnification follows the pointer across the whole
+    // MangoOS: macOS magnification follows the pointer across the whole
     // task strip, gaps included; the setting is the peak icon size.
     HoverHandler {
         enabled: !tasks.vertical

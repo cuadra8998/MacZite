@@ -1,129 +1,56 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// General > About, laid out like macOS Tahoe's System Settings About page:
-// picture, model name and subtitle, a rounded group of details, then the OS.
+// General, as in macOS Tahoe: a heading, then grouped rows that each open
+// their own page.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 
-Kirigami.ScrollablePage {
+SettingsPage {
     id: page
-    title: i18n("About")
-    required property var host
-    property var info: ({})
-    readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
+    title: i18n("General")
 
-    Component.onCompleted: Qt.callLater(() => { page.info = page.host.runJson("maczite-about-info"); })
-
-    component Group: Rectangle {
-        default property alias rows: column.data
-        Layout.fillWidth: true
-        Layout.maximumWidth: 520
-        Layout.alignment: Qt.AlignHCenter
-        implicitHeight: column.implicitHeight
-        radius: 10
-        color: page.dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.04)
-        ColumnLayout {
-            id: column
-            anchors.fill: parent
-            spacing: 0
-        }
-    }
-    component Row: Item {
-        property string label
-        property string value
-        property bool last: false
-        Layout.fillWidth: true
-        implicitHeight: 40
-        QQC2.Label {
-            anchors.left: parent.left
-            anchors.leftMargin: 12
-            anchors.verticalCenter: parent.verticalCenter
-            text: parent.label
-        }
-        QQC2.Label {
-            anchors.right: parent.right
-            anchors.rightMargin: 12
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, parent.width * 0.6)
-            horizontalAlignment: Text.AlignRight
-            elide: Text.ElideRight
-            text: parent.value
-            opacity: 0.7
-        }
-        Rectangle {
-            visible: !parent.last
-            anchors.bottom: parent.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: 12
-            anchors.rightMargin: 12
-            height: 1
-            color: Qt.rgba(0.5, 0.5, 0.5, 0.18)
-        }
-    }
+    function open(target, title) { applicationWindow().openSubpage(target, title); }
 
     ColumnLayout {
-        width: page.width
+        Layout.fillWidth: true
+        Layout.topMargin: 10
+        Layout.bottomMargin: 6
         spacing: 6
-
-        Image {
+        Rectangle {
             Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: 6
-            Layout.preferredWidth: page.info.laptop === false ? 96 : 128
-            Layout.preferredHeight: page.info.laptop === false ? 96 : 78
-            sourceSize.width: 256
-            fillMode: Image.PreserveAspectFit
-            source: page.info.laptop === false ? "qrc:/images/about-computer.svg" : "qrc:/images/about-laptop.svg"
-        }
-        Kirigami.Heading {
-            Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: 6
-            level: 1
-            font.weight: Font.Bold
-            text: page.info.family || " "
+            implicitWidth: 56; implicitHeight: 56
+            radius: 14
+            color: "#8e8e93"
+            Kirigami.Icon { anchors.centerIn: parent; width: 34; height: 34; source: "configure-symbolic"; isMask: true; color: "white" }
         }
         QQC2.Label {
             Layout.alignment: Qt.AlignHCenter
-            Layout.bottomMargin: 10
-            text: page.info.subtitle || " "
-            opacity: 0.55
-            font.pointSize: Kirigami.Theme.smallFont.pointSize
+            text: i18n("General")
+            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.5
+            font.weight: Font.DemiBold
         }
-
-        Group {
-            Row { label: i18n("Name"); value: page.info.family || "" }
-            Row { label: i18n("Processor"); value: page.info.processor || "" }
-            Row { label: i18n("Graphics"); value: page.info.graphics || "" }
-            Row { label: i18n("Memory"); value: page.info.memory || "" }
-            Row { label: i18n("Startup disk"); value: page.info.disk_name || "" }
-            Row { label: i18n("Serial number"); value: page.info.serial || ""; last: true }
-        }
-
-        Kirigami.Heading {
+        QQC2.Label {
             Layout.fillWidth: true
-            Layout.maximumWidth: 520
-            Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: 18
-            level: 4
-            text: page.info.os_label || "MacZite"
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            opacity: 0.6
+            text: i18n("Manage your overall setup and preferences, such as software updates, language, startup items and more.")
         }
-        Group {
-            Row { label: page.info.os_label || "MacZite"; value: page.info.os_version || ""; last: true }
-        }
+    }
 
-        RowLayout {
-            Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: 14
-            spacing: 10
-            QQC2.Button {
-                text: i18n("Software Update…")
-                onClicked: page.host.launch("sh", ["-c", "command -v ujust >/dev/null && konsole -e ujust update || konsole -e rpm-ostree upgrade"])
-            }
-            QQC2.Button {
-                text: i18n("System Report…")
-                onClicked: page.host.launch("kinfocenter")
-            }
-        }
+    SettingsGroup {
+        SettingsLinkRow { label: i18n("About"); iconName: "computer-symbolic"; tint: "#8e8e93"; onClicked: page.open("AboutPage.qml", label) }
+        SettingsLinkRow { label: i18n("Software Update"); iconName: "system-software-update-symbolic"; tint: "#8e8e93"; onClicked: page.open("SoftwareUpdatePage.qml", label) }
+        SettingsLinkRow { label: i18n("Storage"); iconName: "drive-harddisk-symbolic"; tint: "#8e8e93"; separator: false; onClicked: page.open("StoragePage.qml", label) }
+    }
+    SettingsGroup {
+        SettingsLinkRow { label: i18n("Date & Time"); iconName: "preferences-system-time-symbolic"; tint: "#1e88f6"; onClicked: page.open("DateTimePage.qml", label) }
+        SettingsLinkRow { label: i18n("Language & Region"); iconName: "preferences-desktop-locale-symbolic"; tint: "#1e88f6"; onClicked: page.open("kcm_regionandlang", label) }
+        SettingsLinkRow { label: i18n("Login Items & Extensions"); iconName: "system-run-symbolic"; tint: "#8e8e93"; onClicked: page.open("kcm_autostart", label) }
+        SettingsLinkRow { label: i18n("Sharing"); iconName: "folder-remote-symbolic"; tint: "#8e8e93"; separator: false; onClicked: page.open("SharingPage.qml", label) }
+    }
+    SettingsGroup {
+        SettingsLinkRow { label: i18n("Startup Disk"); iconName: "drive-harddisk-root-symbolic"; tint: "#8e8e93"; separator: false; onClicked: page.open("StartupDiskPage.qml", label) }
     }
 }
