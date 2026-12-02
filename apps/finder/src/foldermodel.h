@@ -23,7 +23,7 @@ class FolderModel : public KDirSortFilterProxyModel
 public:
     enum Roles {
         NameRole = Qt::UserRole + 100, UrlRole, IconRole, IsDirRole, SizeRole, SizeTextRole,
-        ModifiedRole, ModifiedTextRole, KindRole, MimeRole, IsImageRole, IsHiddenRole, TagsRole, FileNameRole,
+        ModifiedRole, ModifiedTextRole, KindRole, MimeRole, IsImageRole, IsHiddenRole, TagsRole, FileNameRole, ItemInfoRole, GlyphRole,
     };
     explicit FolderModel(QObject *parent = nullptr);
     QHash<int, QByteArray> roleNames() const override;

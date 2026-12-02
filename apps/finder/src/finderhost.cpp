@@ -27,6 +27,8 @@
 #include <kio/paste.h>
 #include <QClipboard>
 #include <QDir>
+#include <QJsonDocument>
+#include <QJSValue>
 #include <QCoreApplication>
 #include <QProcess>
 #include <QStandardPaths>
@@ -38,10 +40,12 @@
 #include <QMimeData>
 #include <QStorageInfo>
 
-// File jobs: progress in KDE's notifications, and Ctrl+Z can undo them.
-static void track(KJob *job)
+// File jobs show in Finder's own progress window (see FinderHost::watch).
+static FinderHost *s_host = nullptr;
+static void track(KJob *job, const QString &verb = QString(), const QList<QUrl> &sources = {}, const QUrl &destination = {})
 {
-    KIO::getJobTracker()->registerJob(job);
+    if (s_host)
+        s_host->watch(job, verb, sources, destination);
 }
 
 FinderHost::FinderHost(const QUrl &start, QObject *parent)
@@ -49,15 +53,7 @@ FinderHost::FinderHost(const QUrl &start, QObject *parent)
     , m_start(start)
     , m_settings(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/macziterc"), QSettings::IniFormat)
 {
-    if (!m_start.isValid()) {
-        // "New Finder windows show" (Finder Settings > General).
-        const QString start = setting(QStringLiteral("NewWindowTarget"), QStringLiteral("home")).toString();
-        const QString path = start == QLatin1String("desktop") ? QStandardPaths::writableLocation(QStandardPaths::DesktopLocation)
-            : start == QLatin1String("documents") ? QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)
-            : start == QLatin1String("downloads") ? QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)
-            : QDir::homePath();
-        m_start = start == QLatin1String("recents") ? QUrl(QStringLiteral("recentdocuments:/")) : QUrl::fromLocalFile(path);
-    }
+    s_host = this;
     if (!QFile::exists(m_settings.fileName())) m_settings.sync();
     m_watcher.addPath(m_settings.fileName());
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this] {
@@ -66,6 +62,21 @@ FinderHost::FinderHost(const QUrl &start, QObject *parent)
         m_settings.sync();
         Q_EMIT settingsChanged();
     });
+}
+
+QUrl FinderHost::startUrl() const
+{
+    if (m_start.isValid())
+        return m_start;
+    // "New Finder windows show" (Finder Settings > General).
+    const QString start = setting(QStringLiteral("NewWindowTarget"), QStringLiteral("home")).toString();
+    if (start == QLatin1String("recents"))
+        return QUrl(QStringLiteral("recentdocuments:/"));
+    const QString path = start == QLatin1String("desktop") ? QStandardPaths::writableLocation(QStandardPaths::DesktopLocation)
+        : start == QLatin1String("documents") ? QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)
+        : start == QLatin1String("downloads") ? QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)
+        : QDir::homePath();
+    return QUrl::fromLocalFile(path);
 }
 
 QVariant FinderHost::setting(const QString &key, const QVariant &fallback) const
@@ -86,16 +97,15 @@ void FinderHost::setSetting(const QString &key, const QVariant &value)
 
 void FinderHost::newWindow(const QUrl &url) const
 {
-    // Finder sits next to this program (the desktop items use it too).
-    const QString sibling = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("maczite-finder"));
-    const QString finder = QFileInfo::exists(sibling) ? sibling : QStringLiteral("maczite-finder");
-    QProcess::startDetached(finder, url.isEmpty() ? QStringList() : QStringList{url.toString()});
+    // This Finder is the one running Finder: it opens the window itself.
+    Q_EMIT const_cast<FinderHost *>(this)->windowRequested(url);
 }
 
 void FinderHost::emptyTrash() const
 {
     // Only from Finder's "Empty Trash" confirmation; it can't be undone.
     QProcess::startDetached(QStringLiteral("ktrash6"), {QStringLiteral("--empty")});
+    playSound(QStringLiteral("trash-empty.oga"));
 }
 
 int FinderHost::trashLifetime() const
@@ -153,12 +163,13 @@ void FinderHost::trash(const QList<QUrl> &urls) const
     if (urls.isEmpty())
         return;
     // Trash only; it can be restored, and undone (Ctrl+Z).
-    KIO::CopyJob *job = KIO::trash(urls);
+    playSound(QStringLiteral("move-to-trash.wav"));
+    KIO::CopyJob *job = KIO::trash(urls, KIO::HideProgressInfo);
     KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Trash, urls, QUrl(QStringLiteral("trash:/")), job);
-    track(job);
+    track(job, QStringLiteral("trash"), urls, QUrl(QStringLiteral("trash:/")));
 }
 
-void FinderHost::newFolder(const QUrl &dir, const QString &name) const
+QString FinderHost::newFolder(const QUrl &dir, const QString &name) const
 {
     QUrl target = dir;
     QString candidate = name;
@@ -167,6 +178,7 @@ void FinderHost::newFolder(const QUrl &dir, const QString &name) const
     target.setPath(QDir(dir.path()).filePath(candidate));
     auto *job = KIO::mkdir(target);
     KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Mkdir, {}, target, job);
+    return candidate;
 }
 
 void FinderHost::rename(const QUrl &url, const QString &name) const
@@ -195,9 +207,10 @@ void FinderHost::paste(const QUrl &dir) const
     const QList<QUrl> urls = KUrlMimeData::urlsFromMimeData(data);
     if (urls.isEmpty())
         return;
-    KIO::CopyJob *job = KIO::isClipboardDataCut(data) ? KIO::move(urls, dir) : KIO::copy(urls, dir);
+    const bool cut = KIO::isClipboardDataCut(data);
+    KIO::CopyJob *job = cut ? KIO::move(urls, dir, KIO::HideProgressInfo) : KIO::copy(urls, dir, KIO::HideProgressInfo);
     KIO::FileUndoManager::self()->recordCopyJob(job);
-    track(job);
+    track(job, cut ? QStringLiteral("move") : QStringLiteral("copy"), urls, dir);
 }
 
 void FinderHost::duplicate(const QList<QUrl> &urls) const
@@ -211,9 +224,9 @@ void FinderHost::duplicate(const QList<QUrl> &urls) const
         QString name = base + tr(" copy") + suffix;
         for (int n = 2; QFileInfo::exists(info.dir().filePath(name)); ++n)
             name = base + tr(" copy %1").arg(n) + suffix;
-        KIO::CopyJob *job = KIO::copyAs(url, QUrl::fromLocalFile(info.dir().filePath(name)));
+        KIO::CopyJob *job = KIO::copyAs(url, QUrl::fromLocalFile(info.dir().filePath(name)), KIO::HideProgressInfo);
         KIO::FileUndoManager::self()->recordCopyJob(job);
-        track(job);
+        track(job, QStringLiteral("copy"), {url}, QUrl::fromLocalFile(info.absolutePath()));
     }
 }
 
@@ -233,12 +246,33 @@ QUrl FinderHost::parentUrl(const QUrl &url) const
 QVariantList FinderHost::pathParts(const QUrl &url) const
 {
     QVariantList parts;
+    const QString hd = macintoshHD().toLocalFile();
+    const QVariantMap disk{{QStringLiteral("name"), tr("Macintosh HD")}, {QStringLiteral("url"), macintoshHD()}};
+    if (url.isLocalFile()) {
+        QString path = QDir::cleanPath(url.toLocalFile());
+        if (path == hd) return {disk};
+        // Paths through Macintosh HD's links read like macOS: Users, System, …
+        const QList<std::pair<QString, QString>> roots{{QStringLiteral("/var/home"), QStringLiteral("Users")},
+            {QStringLiteral("/home"), QStringLiteral("Users")}, {QStringLiteral("/usr/share"), QStringLiteral("Library")},
+            {QStringLiteral("/usr"), QStringLiteral("System")}};
+        for (const auto &[root, label] : roots) {
+            if (path == root || path.startsWith(root + QLatin1Char('/'))) {
+                parts << disk << QVariantMap{{QStringLiteral("name"), label}, {QStringLiteral("url"), QUrl::fromLocalFile(QDir(hd).filePath(label))}};
+                QString walked = root == QLatin1String("/var/home") ? QStringLiteral("/home") : root;
+                const QStringList rest = path.mid(root.size()).split(QLatin1Char('/'), Qt::SkipEmptyParts);
+                for (const QString &segment : rest) {
+                    walked += QLatin1Char('/') + segment;
+                    parts << QVariantMap{{QStringLiteral("name"), segment}, {QStringLiteral("url"), QUrl::fromLocalFile(walked)}};
+                }
+                return parts;
+            }
+        }
+    }
     QUrl u = url.adjusted(QUrl::StripTrailingSlash);
     while (u.isValid() && !u.isEmpty()) {
         QString name = u.fileName();
-        if (u.isLocalFile() && u.path() == QDir::homePath()) name = QDir::home().dirName();
         if (name.isEmpty()) name = u.isLocalFile() ? tr("Macintosh HD") : (u.scheme() == QLatin1String("trash") ? tr("Trash") : u.toDisplayString());
-        parts.prepend(QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("url"), u}});
+        parts.prepend(QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("url"), u.isLocalFile() && u.path() == QLatin1String("/") ? macintoshHD() : u}});
         const QUrl up = parentUrl(u);
         if (!up.isValid() || up == u) break;
         u = up;
@@ -272,10 +306,12 @@ void FinderHost::drop(const QList<QUrl> &urls, const QUrl &target, bool copy) co
     if (!copy && target.isLocalFile() && sources.first().isLocalFile()) {
         sameDisk = QStorageInfo(sources.first().toLocalFile()).device() == QStorageInfo(target.toLocalFile()).device();
     }
-    KIO::CopyJob *job = (sameDisk || (!copy && target.scheme() == QLatin1String("trash")))
-        ? KIO::move(sources, target) : KIO::copy(sources, target);
+    // Like macOS: a crumple into the Trash, a soft drop anywhere else.
+    playSound(target.scheme() == QLatin1String("trash") ? QStringLiteral("move-to-trash.wav") : QStringLiteral("drop.wav"));
+    const bool moving = sameDisk || (!copy && target.scheme() == QLatin1String("trash"));
+    KIO::CopyJob *job = moving ? KIO::move(sources, target, KIO::HideProgressInfo) : KIO::copy(sources, target, KIO::HideProgressInfo);
     KIO::FileUndoManager::self()->recordCopyJob(job);
-    track(job);
+    track(job, target.scheme() == QLatin1String("trash") ? QStringLiteral("trash") : moving ? QStringLiteral("move") : QStringLiteral("copy"), sources, target);
 }
 
 QString FinderHost::readText(const QUrl &url) const
@@ -531,8 +567,189 @@ void FinderHost::newFolderWith(const QUrl &dir, const QList<QUrl> &urls) const
     auto *mkdir = KIO::mkdir(target);
     connect(mkdir, &KJob::result, this, [target, urls](KJob *job) {
         if (job->error()) return;
-        KIO::CopyJob *move = KIO::move(urls, target);
+        KIO::CopyJob *move = KIO::move(urls, target, KIO::HideProgressInfo);
         KIO::FileUndoManager::self()->recordCopyJob(move);
-        track(move);
+        track(move, QStringLiteral("move"), urls, target);
     });
+}
+
+QUrl FinderHost::tagFolder(const QString &tag) const
+{
+    const QString base = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/maczite/tags/") + tag;
+    QDir dir(base);
+    dir.removeRecursively();
+    QDir().mkpath(base);
+    const QString home = QDir::homePath();
+    int seen = 0;
+    QStringList queue{home};
+    while (!queue.isEmpty() && seen < 60000) {
+        const QString current = queue.takeFirst();
+        const int depth = current.count(QLatin1Char('/')) - home.count(QLatin1Char('/'));
+        const QFileInfoList entries = QDir(current).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::NoSymLinks);
+        for (const QFileInfo &entry : entries) {
+            ++seen;
+            if (tags(QUrl::fromLocalFile(entry.absoluteFilePath())).contains(tag)) {
+                QString name = entry.fileName();
+                for (int n = 2; QFileInfo::exists(dir.filePath(name)) || QFileInfo(dir.filePath(name)).isSymLink(); ++n)
+                    name = entry.completeBaseName() + QStringLiteral(" %1").arg(n) + (entry.suffix().isEmpty() ? QString() : QLatin1Char('.') + entry.suffix());
+                QFile::link(entry.absoluteFilePath(), dir.filePath(name));
+            }
+            if (entry.isDir() && depth < 7 && !entry.fileName().startsWith(QLatin1Char('.')) && entry.fileName() != QLatin1String("node_modules"))
+                queue << entry.absoluteFilePath();
+        }
+    }
+    return QUrl::fromLocalFile(base);
+}
+
+void FinderHost::playSound(const QString &name) const
+{
+    QString file = QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("maczite/sounds/") + name);
+    if (file.isEmpty()) // the sound theme's (e.g. "trash-empty.oga")
+        for (const QString &theme : {QStringLiteral("MacTahoeLiquidKde"), QStringLiteral("ocean"), QStringLiteral("freedesktop")})
+            if (!(file = QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("sounds/%1/stereo/%2").arg(theme, name))).isEmpty())
+                break;
+    if (file.isEmpty())
+        return;
+    if (!QProcess::startDetached(QStringLiteral("pw-play"), {file}))
+        QProcess::startDetached(QStringLiteral("paplay"), {file});
+}
+
+void FinderHost::hidePlasmaDesktopIcons() const
+{
+    // Point Plasma's desktop folder view at an empty folder; Finder draws
+    // the Desktop folder's icons and the disks itself.
+    const QString empty = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/maczite/empty-desktop");
+    QDir().mkpath(empty);
+    const QString script = QStringLiteral("for (const d of desktops()) { d.currentConfigGroup = [\"General\"]; "
+                                          "if (d.readConfig(\"url\", \"\") !== \"file://%1\") { d.writeConfig(\"url\", \"file://%1\"); d.reloadConfig(); } }").arg(empty);
+    QProcess::startDetached(QStringLiteral("qdbus-qt6"), {QStringLiteral("org.kde.plasmashell"), QStringLiteral("/PlasmaShell"),
+                                                          QStringLiteral("org.kde.PlasmaShell.evaluateScript"), script});
+}
+
+void FinderHost::changeWallpaper() const
+{
+    // MacZite System Settings' Wallpaper page, else KDE's.
+    if (!QStandardPaths::findExecutable(QStringLiteral("maczite-system-settings")).isEmpty())
+        QProcess::startDetached(QStringLiteral("maczite-system-settings"), {QStringLiteral("wallpaper")});
+    else
+        QProcess::startDetached(QStringLiteral("kcmshell6"), {QStringLiteral("kcm_wallpaper")});
+}
+
+// ---- Finder's progress window ---------------------------------------------
+void FinderHost::watch(KJob *job, const QString &verb, const QList<QUrl> &sources, const QUrl &destination)
+{
+    if (!job)
+        return;
+    const int id = m_nextOperation++;
+    QString name = sources.isEmpty() ? QString() : sources.first().fileName();
+    QString target = destination.fileName();
+    if (destination.isLocalFile() && destination.toLocalFile() == QDir::homePath()) target = QDir::home().dirName();
+    if (destination.scheme() == QLatin1String("trash")) target = tr("Trash");
+    m_operations << Operation{id, job, verb, name, target, int(sources.size()), QDateTime::currentMSecsSinceEpoch()};
+    const auto changed = [this] { Q_EMIT operationsChanged(); };
+    connect(job, &KJob::percentChanged, this, changed);
+    connect(job, &KJob::processedAmountChanged, this, changed);
+    connect(job, &KJob::totalAmountChanged, this, changed);
+    connect(job, &KJob::result, this, [this, id, verb](KJob *finished) {
+        qint64 started = 0;
+        for (int i = 0; i < m_operations.size(); ++i)
+            if (m_operations[i].id == id) { started = m_operations[i].started; m_operations.removeAt(i); break; }
+        Q_EMIT operationsChanged();
+        // A soft "done" when a copy or move took a moment, like macOS.
+        if (!finished->error() && (verb == QLatin1String("copy") || verb == QLatin1String("move"))
+            && QDateTime::currentMSecsSinceEpoch() - started > 1200)
+            playSound(QStringLiteral("completion-success.oga"));
+    });
+    Q_EMIT operationsChanged();
+}
+
+QVariantList FinderHost::operations() const
+{
+    QVariantList list;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    for (const Operation &op : m_operations) {
+        if (!op.job)
+            continue;
+        const QString what = op.count == 1 ? QStringLiteral("“%1”").arg(op.name) : tr("%1 items").arg(op.count);
+        QString title = op.verb == QLatin1String("move") ? tr("Moving %1 to “%2”").arg(what, op.destination)
+            : op.verb == QLatin1String("trash") ? tr("Moving %1 to the Trash").arg(what)
+            : tr("Copying %1 to “%2”").arg(what, op.destination);
+        const qulonglong total = op.job->totalAmount(KJob::Bytes), done = op.job->processedAmount(KJob::Bytes);
+        QString detail;
+        if (total > 0) {
+            detail = tr("%1 of %2").arg(KFormat().formatByteSize(done), KFormat().formatByteSize(total));
+            const qint64 elapsed = now - op.started;
+            if (done > 0 && elapsed > 1000) {
+                const qint64 left = qint64(double(total - done) * elapsed / double(done) / 1000.0);
+                detail += left < 60 ? tr(" — About %1 seconds").arg(qMax<qint64>(1, left))
+                                    : tr(" — About %1 minutes").arg((left + 59) / 60);
+            }
+        } else {
+            detail = tr("Preparing…");
+        }
+        list << QVariantMap{{QStringLiteral("id"), op.id}, {QStringLiteral("title"), title}, {QStringLiteral("detail"), detail},
+                            {QStringLiteral("percent"), int(op.job->percent())}, {QStringLiteral("age"), now - op.started}};
+    }
+    return list;
+}
+
+void FinderHost::stopOperation(int id) const
+{
+    for (const Operation &op : m_operations)
+        if (op.id == id && op.job)
+            op.job->kill(KJob::EmitResult);
+}
+
+QUrl FinderHost::macintoshHD() const
+{
+    // A folder of links standing for the disk's top level, like macOS.
+    const QString base = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/maczite/Macintosh HD");
+    QDir().mkpath(base);
+    const QString apps = QDir::home().exists(QStringLiteral("Applications")) ? QDir::home().filePath(QStringLiteral("Applications"))
+                                                                              : QStringLiteral("/usr/share/applications");
+    const QList<std::pair<QString, QString>> links{
+        {QStringLiteral("Applications"), apps}, {QStringLiteral("Library"), QStringLiteral("/usr/share")},
+        {QStringLiteral("System"), QStringLiteral("/usr")}, {QStringLiteral("Users"), QStringLiteral("/home")}};
+    for (const auto &[name, target] : links) {
+        const QString link = QDir(base).filePath(name);
+        if (QFileInfo(link).symLinkTarget() != target) {
+            QFile::remove(link);
+            QFile::link(target, link);
+        }
+    }
+    return QUrl::fromLocalFile(base);
+}
+
+static QString jsonPath(const QString &name)
+{
+    return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/maczite/") + name + QStringLiteral(".json");
+}
+
+QVariant FinderHost::readJson(const QString &name) const
+{
+    QFile file(jsonPath(name));
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    return QJsonDocument::fromJson(file.readAll()).toVariant();
+}
+
+void FinderHost::writeJson(const QString &name, const QVariant &value) const
+{
+    QDir().mkpath(QFileInfo(jsonPath(name)).absolutePath());
+    QFile file(jsonPath(name));
+    if (file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+    {
+        // QML objects arrive wrapped as QJSValue.
+        const QVariant plain = value.canConvert<QJSValue>() ? value.value<QJSValue>().toVariant() : value;
+        file.write(QJsonDocument::fromVariant(plain).toJson(QJsonDocument::Compact));
+    }
+}
+
+qint64 FinderHost::fileTime(const QUrl &url, const QString &which) const
+{
+    const QFileInfo info(url.toLocalFile());
+    QDateTime time = which == QLatin1String("opened") ? info.lastRead()
+        : which == QLatin1String("modified") ? info.lastModified() : info.birthTime();
+    if (!time.isValid()) time = info.lastModified();
+    return time.toMSecsSinceEpoch();
 }

@@ -39,7 +39,7 @@ QHash<int, QByteArray> FolderModel::roleNames() const
         {NameRole, "name"}, {UrlRole, "url"}, {IconRole, "iconName"}, {IsDirRole, "isDir"},
         {SizeRole, "size"}, {SizeTextRole, "sizeText"}, {ModifiedRole, "modified"},
         {ModifiedTextRole, "modifiedText"}, {KindRole, "kind"}, {MimeRole, "mimeType"},
-        {IsImageRole, "isImage"}, {IsHiddenRole, "isHidden"}, {TagsRole, "tags"}, {FileNameRole, "fileName"},
+        {IsImageRole, "isImage"}, {IsHiddenRole, "isHidden"}, {TagsRole, "tags"}, {FileNameRole, "fileName"}, {ItemInfoRole, "itemInfo"}, {GlyphRole, "glyph"},
     };
 }
 
@@ -65,6 +65,12 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
         return {};
     switch (role) {
     case FileNameRole: return item.text();
+    case ItemInfoRole: {
+        // Icon view's item info under folders: "2 items", like macOS.
+        if (!item.isDir() || !item.isLocalFile()) return QString();
+        const int n = QDir(item.localPath()).entryList(QDir::AllEntries | QDir::NoDotAndDotDot).size();
+        return n == 0 ? tr("No items") : n == 1 ? tr("1 item") : tr("%1 items").arg(n);
+    }
     case NameRole: {
         // "Show all filename extensions" off: hide known extensions, like macOS.
         const QString name = item.text();
@@ -73,8 +79,25 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
         const QString suffix = QMimeDatabase().suffixForFileName(name);
         return suffix.isEmpty() ? name : name.left(name.size() - suffix.size() - 1);
     }
-    case UrlRole: return item.url();
-    case IconRole: return item.iconName();
+    case UrlRole:
+        // In a tag folder, items are links: act on the real files.
+        // (also Macintosh HD's Applications, Library, System and Users).
+        if (item.isLink() && item.localPath().contains(QLatin1String("/maczite/")))
+            return QUrl::fromLocalFile(item.linkDest());
+        return item.url();
+    case IconRole:
+        if (item.isLink() && item.localPath().contains(QLatin1String("/maczite/Macintosh HD/")))
+            return item.text() == QLatin1String("Library") ? QStringLiteral("folder-library") : QStringLiteral("folder");
+        return item.iconName();
+    case GlyphRole:
+        // macOS's engraved symbols on its special folders.
+        if (item.isLink() && item.localPath().contains(QLatin1String("/maczite/Macintosh HD/"))) {
+            const QString name = item.text();
+            if (name == QLatin1String("Applications")) return QStringLiteral("view-app-grid-symbolic");
+            if (name == QLatin1String("System")) return QStringLiteral("preferences-system-symbolic");
+            if (name == QLatin1String("Users")) return QStringLiteral("system-users-symbolic");
+        }
+        return QString();
     case IsDirRole: return item.isDir();
     case SizeRole: return item.isDir() ? -1 : qint64(item.size());
     case SizeTextRole: {

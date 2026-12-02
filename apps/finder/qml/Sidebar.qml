@@ -74,6 +74,7 @@ Item {
             readonly property bool ejectable: modelData.ejectable
             readonly property int placeRow: modelData.row
             readonly property bool current: String(url) === String(sidebar.currentUrl)
+                || (String(url) === "file:///" && String(sidebar.currentUrl) === String(host.macintoshHD()))
             width: list.width
             height: 28 + (firstInSection ? 30 : 0)
             Text {
@@ -91,7 +92,7 @@ Item {
                 width: parent.width
                 height: 28
                 HoverHandler { id: rowHover }
-                TapHandler { onTapped: sidebar.placeClicked(place.url) }
+                TapHandler { onTapped: sidebar.placeClicked(place.modelData.tag ? host.tagFolder(place.modelData.tag) : place.url) }
                 FolderDrop { id: placeDrop; anchors.fill: parent; target: place.url }
             }
             Rectangle {

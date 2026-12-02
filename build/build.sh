@@ -43,7 +43,7 @@ for app in dock system-settings finder; do
     cmake --install "/tmp/maczite-${app}-build"
 done
 test -x /usr/bin/maczite-dock && test -x /usr/bin/maczite-system-settings && test -x /usr/bin/maczite-finder
-test -f /etc/xdg/autostart/org.maczite.Dock.desktop && test -f /etc/xdg/autostart/maczite-desktop-items.desktop
+test -f /etc/xdg/autostart/org.maczite.Dock.desktop && test -f /etc/xdg/autostart/maczite-finder.desktop
 
 echo "==> Cleaning up"
 rm -rf "$SRC/build" /tmp/tahoe-home /tmp/tahoe-build /tmp/maczite-*-build

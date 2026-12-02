@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- MacZite original artwork: a macOS 26-style external drive (amber face, USB plug). -->
+  <defs>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd35a"/><stop offset="0.55" stop-color="#f6b324"/>
+      <stop offset="1" stop-color="#e39a12"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff6d8" stop-opacity="0.65"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="foot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9dbe0"/><stop offset="1" stop-color="#9da1a8"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <g filter="url(#shadow)">
+    <rect x="44" y="28" width="168" height="196" rx="20" fill="url(#face)"/>
+    <rect x="44" y="200" width="168" height="24" rx="10" fill="url(#foot)"/>
+    <rect x="44" y="196" width="168" height="8" fill="#c98510" opacity="0.6"/>
+    <rect x="44.75" y="28.75" width="166.5" height="194.5" rx="19.3" fill="none" stroke="#fff2c4" stroke-opacity="0.8" stroke-width="1.5"/>
+    <rect x="46" y="30" width="164" height="100" rx="18" fill="url(#sheen)"/>
+  </g>
+  <!-- the plug -->
+  <g fill="#d9790b">
+    <rect x="118" y="78" width="20" height="34" rx="3"/>
+    <rect x="123" y="66" width="3.5" height="14" rx="1.5"/><rect x="129.5" y="66" width="3.5" height="14" rx="1.5"/>
+    <path d="M114 110 h28 l-5 20 h-18 z"/>
+    <rect x="125" y="128" width="6" height="44" rx="3"/>
+  </g>
+  <circle cx="192" cy="212" r="3" fill="#4cd964"/>
+</svg>

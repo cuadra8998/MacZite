@@ -134,6 +134,7 @@ void DockHost::moveToTrash(const QStringList &urls) const
 {
     if (urls.isEmpty())
         return;
+    playSound(QStringLiteral("move-to-trash.wav"));   // installed by Finder
     QStringList args{QStringLiteral("move")};
     args += urls;
     args << QStringLiteral("trash:/");
@@ -144,6 +145,8 @@ void DockHost::emptyTrash() const
 {
     // Only reached from the Dock's "Empty Trash" confirmation.
     QProcess::startDetached(QStringLiteral("ktrash6"), {QStringLiteral("--empty")});
+    const QString sound = QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("sounds/MacTahoeLiquidKde/stereo/trash-empty.oga"));
+    if (!sound.isEmpty()) QProcess::startDetached(QStringLiteral("pw-play"), {sound});
 }
 
 void DockHost::updateTrash()

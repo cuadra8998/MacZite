@@ -7,16 +7,16 @@ Row {
     property var tags: []
     property real size: 9
     spacing: -size * 0.35
-    readonly property var palette: ({
+    readonly property var swatches: ({
         "Red": "#ff453a", "Orange": "#ff9f0a", "Yellow": "#ffd60a", "Green": "#32d74b",
         "Blue": "#0a84ff", "Purple": "#bf5af2", "Gray": "#98989d",
     })
     Repeater {
-        model: dots.tags.filter(t => dots.palette[t] !== undefined)
+        model: dots.tags.filter(t => dots.swatches[t] !== undefined)
         delegate: Rectangle {
             required property string modelData
             width: dots.size; height: dots.size; radius: dots.size / 2
-            color: dots.palette[modelData]
+            color: dots.swatches[modelData]
             border.color: "#1e1e1f"
             border.width: 1
         }

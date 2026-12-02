@@ -2,6 +2,8 @@
 #include "placesmodel.h"
 
 #include <QAction>
+#include <QDir>
+#include <QStorageInfo>
 #include <QStandardPaths>
 #include <Solid/Device>
 #include <Solid/NetworkShare>
@@ -24,6 +26,9 @@ QString PlacesModel::category(const QModelIndex &i) const
     const QUrl u = url(i);
     if (u.scheme() == QLatin1String("recentdocuments")) return QStringLiteral("recents");
     if (u.scheme() == QLatin1String("remote") || u.scheme() == QLatin1String("network")) return QStringLiteral("network");
+    // The system disk is Macintosh HD, whatever device backs "/".
+    if (u.isLocalFile() && u.toLocalFile() == QLatin1String("/"))
+        return QStringLiteral("harddisks");
     if (isDevice(i)) {
         // The system disk's own partitions (boot, the OSTree root) are part
         // of Macintosh HD; macOS doesn't list them separately.
@@ -37,10 +42,14 @@ QString PlacesModel::category(const QModelIndex &i) const
         if (device.is<Solid::OpticalDisc>()) return QStringLiteral("cds");
         if (device.is<Solid::NetworkShare>()) return QStringLiteral("servers");
         for (Solid::Device d = device; d.isValid(); d = d.parent()) {
-            if (const auto *drive = d.as<Solid::StorageDrive>())
-                return drive->isHotpluggable() || drive->isRemovable() ? QStringLiteral("external") : QStringLiteral("harddisks");
+            if (const auto *drive = d.as<Solid::StorageDrive>()) {
+                // NVMe drives report "hotpluggable"; external means USB/FireWire or removable.
+                const bool external = drive->isRemovable() || drive->bus() == Solid::StorageDrive::Usb
+                    || drive->bus() == Solid::StorageDrive::Ieee1394;
+                return external ? QStringLiteral("external") : QStringLiteral("harddisks");
+            }
         }
-        return QStringLiteral("external");
+        return QStringLiteral("harddisks");
     }
     if (u.isLocalFile()) {
         const QString path = u.toLocalFile();
@@ -71,7 +80,23 @@ QVariantList PlacesModel::volumes() const
         const QUrl u = url(i);
         QString name = KFilePlacesModel::data(i, Qt::DisplayRole).toString();
         if (u.isLocalFile() && u.path() == QLatin1String("/")) name = tr("Macintosh HD");
+        // "494 GB, 422 GB free", like macOS's desktop item info (decimal units).
+        QString capacity;
+        if (u.isLocalFile() && !setupNeeded(i)) {
+            // On an image-based system "/" is a tiny read-only image; the
+            // disk you use is the one holding your home.
+            const QString path = u.toLocalFile() == QLatin1String("/") ? QDir::homePath() : u.toLocalFile();
+            const QStorageInfo storage(path);
+            const auto gb = [](qint64 bytes) {
+                const double value = bytes / 1e9;
+                return value >= 1000 ? QStringLiteral("%1 TB").arg(value / 1000, 0, 'f', value >= 10000 ? 0 : 1)
+                                     : QStringLiteral("%1 GB").arg(value, 0, 'f', value >= 100 ? 0 : 1);
+            };
+            if (storage.isValid() && storage.bytesTotal() > 0)
+                capacity = tr("%1, %2 free").arg(gb(storage.bytesTotal()), gb(storage.bytesAvailable()));
+        }
         list << QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("url"), u}, {QStringLiteral("row"), r},
+                            {QStringLiteral("capacity"), capacity},
                             {QStringLiteral("iconName"), data(i, IconRole2)}, {QStringLiteral("category"), kind},
                             {QStringLiteral("ejectable"), data(i, EjectableRole)},
                             {QStringLiteral("mounted"), !setupNeeded(i)}};

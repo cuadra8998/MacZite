@@ -538,7 +538,9 @@ Window {
             readonly property bool isKeepBelow: model.IsKeepBelow === true
             slotIndex: index
             source: model.decoration
-            running: isWindow && dock.indicators
+            // Finder is always running (it is the desktop), like macOS.
+            readonly property bool isFinder: /^preferred:\/\/filemanager|org\.maczite\.Finder/.test(String(launcherUrl))
+            running: (isWindow || isFinder) && dock.indicators
             bouncing: model.IsDemandingAttention === true || (model.IsStartup === true && dock.animateLaunch)
         }
     }

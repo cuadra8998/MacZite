@@ -14,10 +14,13 @@ MouseArea {
     signal itemDoubleClicked()
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     property point pressAt
+    // Where the press was, in window coordinates (the desktop moves icons by it).
+    property point pressScene
     property bool moved: false
 
     onPressed: mouse => {
         pressAt = Qt.point(mouse.x, mouse.y);
+        pressScene = mapToItem(null, mouse.x, mouse.y);
         moved = false;
         // Grab the icon now so the drag can show it.
         if (mouse.button === Qt.LeftButton && dragIcon)

@@ -114,7 +114,7 @@ Window {
         ColumnLayout {
             spacing: 2
             Heading { text: qsTr("Show these items on the desktop:") }
-            Check { key: "Desktop_harddisks"; fallback: false; text: qsTr("Hard disks") }
+            Check { key: "Desktop_harddisks"; fallback: true; text: qsTr("Hard disks") }
             Check { key: "Desktop_external"; text: qsTr("External disks") }
             Check { key: "Desktop_cds"; text: qsTr("CDs, DVDs, and iPods") }
             Check { key: "Desktop_servers"; fallback: false; text: qsTr("Connected servers") }

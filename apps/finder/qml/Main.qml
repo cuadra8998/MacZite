@@ -37,10 +37,13 @@ QQC2.ApplicationWindow {
     }
 
     // ---- Navigation ------------------------------------------------------------
-    property var history: [host.startUrl]
+    // The folder this window opens on (the running Finder passes it).
+    property url startUrl: host.startUrl
+    onClosing: Qt.callLater(() => window.destroy())
+    property var history: [startUrl]
     property int historyIndex: 0
     // Tabs: each keeps its own history. The current tab's lives above.
-    property var tabs: [{ history: [host.startUrl], historyIndex: 0 }]
+    property var tabs: [{ history: [startUrl], historyIndex: 0 }]
     property int currentTab: 0
     function saveTab() {
         const list = tabs.slice();
@@ -78,6 +81,8 @@ QQC2.ApplicationWindow {
         return parts.length ? parts[parts.length - 1].name : "";
     }
     function go(url) {
+        // The disk's top level reads like macOS (Applications, Library, …).
+        if (String(url) === "file:///" || String(url) === "file:") url = host.macintoshHD();
         if (String(url) === String(folder.url)) return;
         const list = history.slice(0, historyIndex + 1);
         list.push(url);
@@ -113,7 +118,7 @@ QQC2.ApplicationWindow {
 
     FolderModel {
         id: folder
-        url: host.startUrl
+        url: window.startUrl
         onUrlChanged: selection.clear()
         showExtensions: host.setting("ShowExtensions", false)
         foldersFirst: host.setting("FoldersFirst", false)
@@ -326,7 +331,7 @@ QQC2.ApplicationWindow {
                     delegate: Row {
                         required property var modelData
                         required property int index
-                        anchors.verticalCenter: parent.verticalCenter
+                        y: (26 - height) / 2
                         spacing: 4
                         Text {
                             visible: parent.index > 0
@@ -467,26 +472,30 @@ QQC2.ApplicationWindow {
         FinderMenuItem { text: qsTr("Copy"); icon.name: "edit-copy-symbolic"; onTriggered: host.copyToClipboard(contextMenu.urls, false) }
         FinderMenuItem { text: qsTr("Share…"); icon.name: "emblem-shared-symbolic"; onTriggered: shareSheet.openFor(contextMenu.items) }
         FinderSeparator {}
-        // macOS's colour tags.
-        QQC2.MenuItem {
-            height: 30
-            hoverEnabled: false
-            background: null
-            contentItem: Row {
+        // macOS's colour tags (plain items: a menu row would swallow the click).
+        Item {
+            implicitWidth: 230
+            implicitHeight: 30
+            Row {
+                x: 32
+                anchors.verticalCenter: parent.verticalCenter
                 spacing: 9
-                leftPadding: 30
                 Repeater {
                     model: ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray"]
                     delegate: Rectangle {
                         required property string modelData
                         readonly property bool on: contextMenu.items.length > 0 && contextMenu.items.every(i => host.tags(i.url).indexOf(modelData) >= 0)
                         width: 15; height: 15; radius: 7.5
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: tagDots.palette[modelData]
-                        border.width: on || tagHover.hovered ? 2 : 0
+                        color: tagDots.swatches[modelData]
+                        border.width: on || dotMouse.containsMouse ? 2 : 0
                         border.color: "white"
-                        HoverHandler { id: tagHover }
-                        TapHandler { onTapped: { host.toggleTag(contextMenu.urls, parent.modelData); itemMenu.close(); } }
+                        MouseArea {
+                            id: dotMouse
+                            anchors.fill: parent
+                            anchors.margins: -3
+                            hoverEnabled: true
+                            onClicked: { host.toggleTag(contextMenu.urls, parent.modelData); itemMenu.close(); }
+                        }
                     }
                 }
             }
@@ -556,7 +565,15 @@ QQC2.ApplicationWindow {
     }
 
     TagDots { id: tagDots; visible: false }
-    Connections { target: host; function onTagsChanged() { folder.tagsTouched(); } }
+    Connections {
+        target: host
+        function onTagsChanged() {
+            folder.tagsTouched();
+            // Viewing a tag: look again, so newly tagged or untagged files show.
+            const m = String(folder.url).match(/\/maczite\/tags\/([^/]+)$/);
+            if (m) { const url = host.tagFolder(decodeURIComponent(m[1])); folder.url = ""; folder.url = url; }
+        }
+    }
 
     // ---- Actions: shared by the menu bar and the keyboard ---------------------
     // (A shortcut may reach both; the second arrival within 200 ms is dropped.)
@@ -626,7 +643,7 @@ QQC2.ApplicationWindow {
         case "goDownloads": goPlace(host.standardPath("downloads")); break;
         case "goRecents": go("recentdocuments:/"); break;
         case "goNetwork": go("remote:/"); break;
-        case "goComputer": go("file:///"); break;
+        case "goComputer": go(host.macintoshHD()); break;
         case "goToFolder": goToFolder.open(); break;
         }
     }
@@ -636,7 +653,6 @@ QQC2.ApplicationWindow {
     }
 
     FinderSettings { id: settingsWindow; transientParent: window }
-    Component.onCompleted: if (openSettings) Qt.callLater(() => perform("settings"))
 
     // ---- The menu bar (shown in the macOS menu bar at the top) -------------------
     component Act: Platform.MenuItem {
@@ -801,7 +817,7 @@ QQC2.ApplicationWindow {
 
     // Get Info: one window per item.
     Component { id: infoWindow; InfoWindow {} }
-    function getInfo(items) { for (const item of items) infoWindow.createObject(null, { item: item }); }
+    function getInfo(items) { for (const item of items) app.keep(infoWindow.createObject(null, { item: item })); }
 
     QQC2.Menu {
         id: sortMenu

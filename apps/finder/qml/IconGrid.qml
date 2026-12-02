@@ -14,7 +14,7 @@ GridView {
     signal contextMenu(int row, point at)
     readonly property real iconSize: 64
     cellWidth: Math.max(104, width / Math.max(1, Math.floor(width / 104)))
-    cellHeight: 112
+    cellHeight: 124
     clip: true
     // Mouse and touchpad drags select or move files; scrolling is the wheel's.
     interactive: false
@@ -65,6 +65,8 @@ GridView {
         required property bool isDir
         required property string mimeType
         required property var tags
+        required property string itemInfo
+        required property string glyph
         readonly property bool selected: grid.selection.has(index)
         width: grid.cellWidth
         height: grid.cellHeight
@@ -85,6 +87,7 @@ GridView {
             url: cell.url
             iconName: cell.iconName
             mimeType: cell.mimeType
+            glyph: cell.glyph
             // macOS shows plain folders, not previews of what's inside.
             preview: !cell.isDir
             opacity: dragger.dragging && cell.selected ? 0.45 : 1
@@ -115,6 +118,14 @@ GridView {
             wrapMode: Text.Wrap
             maximumLineCount: 2
             elide: Text.ElideMiddle
+        }
+        Text {
+            visible: cell.itemInfo !== ""
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: label.y + label.contentHeight + 1
+            text: cell.itemInfo
+            color: Qt.lighter(Kirigami.Theme.highlightColor, 1.35)
+            font.pixelSize: 11
         }
         // Folders take drops.
         FolderDrop { id: drop; anchors.fill: parent; enabled: cell.isDir && !cell.selected; target: cell.url }

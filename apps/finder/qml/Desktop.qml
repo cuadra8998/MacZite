@@ -1,0 +1,689 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The desktop is Finder's, as on macOS: disks and the Desktop folder's
+// files, placed freely (remembered), or arranged by Sort By, Clean Up or
+// Stacks. Selection box, drag and drop, menus, Quick Look, renaming and
+// shortcuts as in a Finder window. A layer above the wallpaper, below windows.
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Window
+import org.kde.layershell as LayerShell
+import org.kde.kirigami as Kirigami
+import org.maczite.finder
+
+Window {
+    id: desk
+    color: "transparent"
+    visible: true
+    width: Screen.width
+    height: Screen.height
+    title: qsTr("Desktop")
+
+    // KWin treats "dock" layers as shell surfaces (no frame blur).
+    LayerShell.Window.scope: "dock"
+    LayerShell.Window.layer: LayerShell.Window.LayerBottom
+    LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom
+        | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
+    LayerShell.Window.exclusionZone: 0          // stay clear of the menu bar and Dock
+    LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityOnDemand
+
+    // ---- View Options --------------------------------------------------------------------
+    function opt(key, fallback) { return host.setting(key, fallback); }
+    property int iconSize: opt("DesktopIconSize", 84)
+    property int gridSpacing: opt("DesktopGridSpacing", 40)
+    property int textSize: opt("DesktopTextSize", 13)
+    property bool labelRight: opt("DesktopLabelPosition", "bottom") === "right"
+    property bool itemInfo: opt("DesktopItemInfo", true)
+    property bool iconPreview: opt("DesktopIconPreview", true)
+    property string sortBy: opt("DesktopSortBy", "none")
+    property bool useStacks: opt("DesktopStacks", false)
+    property string stackGroup: opt("DesktopStackGroup", "kind")
+    function readOptions() {
+        iconSize = opt("DesktopIconSize", 84);
+        gridSpacing = opt("DesktopGridSpacing", 40);
+        textSize = opt("DesktopTextSize", 13);
+        labelRight = opt("DesktopLabelPosition", "bottom") === "right";
+        itemInfo = opt("DesktopItemInfo", true);
+        iconPreview = opt("DesktopIconPreview", true);
+        sortBy = opt("DesktopSortBy", "none");
+        useStacks = opt("DesktopStacks", false);
+        stackGroup = opt("DesktopStackGroup", "kind");
+        desktopFolder.showExtensions = opt("ShowExtensions", false);
+        refreshVolumes();
+    }
+    onIconSizeChanged: Qt.callLater(rebuild)
+    onGridSpacingChanged: Qt.callLater(rebuild)
+    onLabelRightChanged: Qt.callLater(rebuild)
+    onSortByChanged: Qt.callLater(rebuild)
+    onUseStacksChanged: Qt.callLater(rebuild)
+    onStackGroupChanged: Qt.callLater(rebuild)
+
+    Component.onCompleted: { host.hidePlasmaDesktopIcons(); positions = host.readJson("desktop-layout") || ({}); }
+
+    // ---- Contents --------------------------------------------------------------------
+    // MacZite shows Macintosh HD on the desktop by default.
+    readonly property var defaults: ({ harddisks: true, external: true, cds: true, servers: false })
+    property var volumes: []
+    function refreshVolumes() {
+        volumes = places.volumes().filter(v => host.setting("Desktop_" + v.category, defaults[v.category]));
+        Qt.callLater(rebuild);
+    }
+    Connections { target: places; function onSidebarChanged() { desk.refreshVolumes(); } }
+    Connections {
+        target: host
+        function onSettingsChanged() { desk.readOptions(); }
+        function onTagsChanged() { desktopFolder.tagsTouched(); Qt.callLater(desk.rebuild); }
+    }
+    readonly property url desktopUrl: "file://" + host.standardPath("desktop")
+    FolderModel {
+        id: desktopFolder
+        url: desk.desktopUrl
+        showExtensions: host.setting("ShowExtensions", false)
+        Component.onCompleted: desk.refreshVolumes()
+        onCountChanged: Qt.callLater(desk.rebuild)
+        onDataChanged: Qt.callLater(desk.rebuild)
+    }
+    Selection { id: selection }
+    property int volumeSelected: -1
+    function selectedItems() { return selection.rows.map(r => desktopFolder.get(r)); }
+    function selectedUrls() { return selectedItems().map(i => i.url); }
+    function clearAll() { selection.clear(); volumeSelected = -1; }
+
+    // ---- Layout -----------------------------------------------------------------------
+    // Free placement (positions remembered by name), or arranged in columns
+    // from the top-right when Sort By or Stacks is on.
+    readonly property real cellWidth: labelRight ? iconSize + 150 + gridSpacing * 0.4 : Math.max(iconSize + 40, iconSize * 1.2 + 24) + gridSpacing * 0.5
+    readonly property real cellHeight: labelRight ? iconSize + 14 + gridSpacing * 0.3 : iconSize + 58 + gridSpacing * 0.4
+    readonly property real margin: 12
+    readonly property int rows: Math.max(1, Math.floor((height - margin) / cellHeight))
+    function slotX(slot) { return width - margin - (Math.floor(slot / rows) + 1) * cellWidth; }
+    function slotY(slot) { return margin + (slot % rows) * cellHeight; }
+    function slotOf(x, y) {
+        const col = Math.max(0, Math.round((width - margin - cellWidth - x) / cellWidth));
+        const row = Math.max(0, Math.min(rows - 1, Math.round((y - margin) / cellHeight)));
+        return col * rows + row;
+    }
+
+    property var positions: ({})      // name -> [x, y]
+    property var entries: []         // what is on the desktop, in order
+    property var placed: []          // [x, y] per entry
+    property string expandedStack: ""
+    property var entryByKey: ({})
+    property var spotByKey: ({})
+    ListModel { id: keysModel }
+    // Where a new icon starts: a stack's files fan out from the stack.
+    function originFor(key) {
+        if (expandedStack === "") return null;
+        const stack = entryByKey["stack:" + expandedStack];
+        if (stack && stack.members.some(m => m.key === key)) return spotByKey["stack:" + expandedStack];
+        return null;
+    }
+    function savePositions() { host.writeJson("desktop-layout", positions); }
+
+    function stackOf(item) {
+        const now = Date.now(), day = 86400000;
+        const dated = which => {
+            const t = host.fileTime(item.url, which), age = now - t;
+            if (age < day) return qsTr("Today");
+            if (age < 2 * day) return qsTr("Yesterday");
+            if (age < 7 * day) return qsTr("Previous 7 Days");
+            if (age < 30 * day) return qsTr("Previous 30 Days");
+            return Qt.formatDate(new Date(t), "MMMM yyyy");
+        };
+        switch (stackGroup) {
+        case "opened": return dated("opened");
+        case "added": return dated("added");
+        case "modified": return dated("modified");
+        case "created": return dated("created");
+        case "tags": return item.tags && item.tags.length ? qsTr(item.tags[0]) : qsTr("No Tags");
+        }
+        const m = String(item.mimeType);
+        if (/^image\//.test(m)) return /^Screen ?[Ss]hot/.test(item.name) ? qsTr("Screenshots") : qsTr("Images");
+        if (/^video\//.test(m)) return qsTr("Movies");
+        if (/^audio\//.test(m)) return qsTr("Music");
+        if (/pdf/.test(m)) return qsTr("PDF Documents");
+        if (/spreadsheet|excel|csv/.test(m)) return qsTr("Spreadsheets");
+        if (/presentation|powerpoint/.test(m)) return qsTr("Presentations");
+        if (/^text\/|document|msword|opendocument\.text|rtf/.test(m)) return qsTr("Documents");
+        return qsTr("Other");
+    }
+    function compare(key) {
+        const t = (i, w) => host.fileTime(i.url, w);
+        switch (key) {
+        case "kind": return (a, b) => String(a.kind).localeCompare(b.kind) || a.name.localeCompare(b.name);
+        case "modified": return (a, b) => t(b, "modified") - t(a, "modified");
+        case "added": return (a, b) => t(b, "added") - t(a, "added");
+        case "created": return (a, b) => t(b, "created") - t(a, "created");
+        case "opened": return (a, b) => t(b, "opened") - t(a, "opened");
+        case "size": return (a, b) => (b.size || 0) - (a.size || 0);
+        case "tags": return (a, b) => String((a.tags || [])[0] || "~").localeCompare(String((b.tags || [])[0] || "~"));
+        }
+        return (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
+    }
+
+    function rebuild() {
+        const list = volumes.map(v => ({ kind: "volume", key: "disk:" + v.name, volume: v }));
+        const files = [];
+        for (let r = 0; r < desktopFolder.count; ++r) {
+            const item = desktopFolder.get(r);
+            files.push({ kind: "file", key: item.fileName || item.name, row: r, item: item });
+        }
+        if (useStacks) {
+            const groups = {};
+            const folders = [];
+            for (const f of files) {
+                if (f.item.isDir) { folders.push(f); continue; }
+                const g = stackOf(f.item);
+                (groups[g] = groups[g] || []).push(f);
+            }
+            for (const title of Object.keys(groups).sort((a, b) => a.localeCompare(b))) {
+                const members = groups[title].sort((a, b) => host.fileTime(b.item.url, "modified") - host.fileTime(a.item.url, "modified"));
+                list.push({ kind: "stack", key: "stack:" + title, title: title, members: members });
+                if (expandedStack === title) list.push(...members);
+            }
+            folders.sort((a, b) => compare("name")(a.item, b.item));
+            list.push(...folders);
+        } else if (sortBy !== "none") {
+            const cmp = compare(sortBy);
+            list.push(...files.sort((a, b) => cmp(a.item, b.item)));
+        } else {
+            list.push(...files);
+        }
+        // Arranged: slot order. Free: remembered spots, new items in free slots.
+        const out = [];
+        if (useStacks || sortBy !== "none") {
+            for (let i = 0; i < list.length; ++i) out.push([slotX(i), slotY(i)]);
+        } else {
+            const taken = {};
+            const fixed = list.map(e => positions[e.key]);
+            fixed.forEach(p => { if (p) taken[slotOf(p[0], p[1])] = true; });
+            let next = 0, changed = false;
+            for (let i = 0; i < list.length; ++i) {
+                let p = fixed[i];
+                if (!p || p[0] > width - 20 || p[1] > height - 20) {
+                    while (taken[next]) ++next;
+                    taken[next] = true;
+                    p = [slotX(next), slotY(next)];
+                    positions[list[i].key] = p;
+                    changed = true;
+                }
+                out.push(p);
+            }
+            if (changed) savePositions();
+        }
+        entries = list;
+        placed = out;
+        // Keyed delegates: an icon keeps its identity when the list changes,
+        // so it glides to its new spot instead of being rebuilt.
+        const byKey = {}, spots = {};
+        list.forEach((e, i) => { byKey[e.key] = e; spots[e.key] = out[i]; });
+        entryByKey = byKey;
+        spotByKey = spots;
+        for (let i = keysModel.count - 1; i >= 0; --i)
+            if (!(keysModel.get(i).key in byKey)) keysModel.remove(i);
+        const present = {};
+        for (let i = 0; i < keysModel.count; ++i) present[keysModel.get(i).key] = true;
+        for (const e of list) if (!present[e.key]) keysModel.append({ key: e.key });
+    }
+
+    // Move the selection by a drag's distance (free placement only).
+    function moveSelection(dx, dy) {
+        if (useStacks || sortBy !== "none") return;
+        for (let i = 0; i < entries.length; ++i) {
+            const e = entries[i];
+            if (e.kind !== "file" || !selection.has(e.row)) continue;
+            const p = placed[i];
+            positions[e.key] = [Math.max(0, Math.min(width - cellWidth, p[0] + dx)), Math.max(0, Math.min(height - cellHeight, p[1] + dy))];
+        }
+        savePositions();
+        rebuild();
+    }
+    // Clean Up: every icon to the nearest free grid spot; Clean Up By: in order.
+    function cleanUp(key) {
+        const order = entries.map((e, i) => ({ e: e, p: placed[i] }));
+        if (key) {
+            const cmp = compare(key);
+            const volumesFirst = order.filter(o => o.e.kind === "volume");
+            const rest = order.filter(o => o.e.kind === "file").sort((a, b) => cmp(a.e.item, b.e.item));
+            [...volumesFirst, ...rest].forEach((o, i) => positions[o.e.key] = [slotX(i), slotY(i)]);
+        } else {
+            const taken = {};
+            for (const o of order) {
+                const home = slotOf(o.p[0], o.p[1]);
+                let slot = home;
+                for (let step = 1; taken[slot]; ++step) slot = home + step;
+                taken[slot] = true;
+                positions[o.e.key] = [slotX(slot), slotY(slot)];
+            }
+        }
+        savePositions();
+        rebuild();
+    }
+    function placeAt(name, x, y) {
+        positions[name] = [Math.max(0, Math.min(width - cellWidth, x - cellWidth / 2)), Math.max(0, Math.min(height - cellHeight, y - iconSize / 2 - 6))];
+        savePositions();
+    }
+
+    // ---- Background: drops, the selection box, the background menu -----------------------
+    property bool internalDrag: false
+    property point dragStart
+    DropArea {
+        anchors.fill: parent
+        keys: ["text/uri-list"]
+        onDropped: event => {
+            if (desk.internalDrag) {
+                // Moving icons around the desktop.
+                desk.moveSelection(event.x - desk.dragStart.x, event.y - desk.dragStart.y);
+                event.accept(Qt.IgnoreAction);
+                return;
+            }
+            if (!event.hasUrls) return;
+            // Files from elsewhere land where they're dropped.
+            if (desk.sortBy === "none" && !desk.useStacks)
+                event.urls.forEach((u, i) => desk.placeAt(decodeURIComponent(String(u).split("/").pop()), event.x + i * 14, event.y + i * 14));
+            host.drop(event.urls, desk.desktopUrl, event.proposedAction === Qt.CopyAction);
+            event.acceptProposedAction();
+        }
+    }
+    property point menuPoint
+    Item {
+        id: surface
+        anchors.fill: parent
+        focus: true
+        readonly property var selection: selection
+        SelectionBand {
+            anchors.fill: parent
+            view: surface
+            itemAt: (x, y) => desk.entryAt(x, y)
+            rowsIn: rect => {
+                const rows = [];
+                for (let i = 0; i < desk.entries.length; ++i) {
+                    const e = desk.entries[i];
+                    if (e.kind !== "file") continue;
+                    const p = desk.placed[i];
+                    const box = Qt.rect(p[0] + 10, p[1], desk.cellWidth - 20, desk.cellHeight - 10);
+                    if (box.x < rect.x + rect.width && box.x + box.width > rect.x && box.y < rect.y + rect.height && box.y + box.height > rect.y)
+                        rows.push(e.row);
+                }
+                return rows;
+            }
+            onEmptyClicked: (at, button) => {
+                desk.clearAll();
+                if (desk.expandedStack !== "") { desk.expandedStack = ""; desk.rebuild(); }
+                if (button === Qt.RightButton) { desk.menuPoint = at; backgroundMenu.popup(at.x, at.y); }
+            }
+        }
+
+        Keys.onPressed: event => {
+            const ctrl = event.modifiers & Qt.ControlModifier;
+            const items = desk.selectedItems(), urls = items.map(i => i.url);
+            if (ctrl && event.key === Qt.Key_Backspace) host.trash(urls);
+            else if (ctrl && event.key === Qt.Key_A) selection.all(desktopFolder.count);
+            else if (ctrl && event.key === Qt.Key_C) host.copyToClipboard(urls, false);
+            else if (ctrl && event.key === Qt.Key_X) host.copyToClipboard(urls, true);
+            else if (ctrl && event.key === Qt.Key_V) host.paste(desk.desktopUrl);
+            else if (ctrl && event.key === Qt.Key_D) host.duplicate(urls);
+            else if (ctrl && event.key === Qt.Key_Z) host.undo();
+            else if (ctrl && event.key === Qt.Key_J) viewOptions.show();
+            else if (ctrl && event.key === Qt.Key_I) desk.getInfo(items.length ? items : [desktopFolder.selfItem()]);
+            else if (ctrl && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_N) desk.newFolderAt(desk.width - desk.cellWidth, desk.margin);
+            else if (ctrl && (event.key === Qt.Key_O || event.key === Qt.Key_Down)) items.forEach(i => desk.openItem(i));
+            else if (event.key === Qt.Key_Space && items.length) quickLook.toggle(items[0]);
+            else if (event.key === Qt.Key_Return && items.length === 1) rename.start(items[0]);
+            else if (event.key === Qt.Key_Escape) desk.clearAll();
+            else return;
+            event.accepted = true;
+        }
+    }
+    function entryAt(x, y) {
+        for (let i = entries.length - 1; i >= 0; --i) {
+            const p = placed[i];
+            if (x >= p[0] + 8 && x < p[0] + cellWidth - 8 && y >= p[1] && y < p[1] + cellHeight - 6) return i;
+        }
+        return -1;
+    }
+    function openItem(item) {
+        if (item.isDir) host.newWindow(item.url); else host.open(item.url);
+    }
+    function newFolderAt(x, y) {
+        const name = host.newFolder(desk.desktopUrl, qsTr("untitled folder"));
+        if (sortBy === "none" && !useStacks) placeAt(name, x, y);
+    }
+    function volumeIcon(v) {
+        if (v.category === "harddisks") return Qt.resolvedUrl("icons/disk-internal.svg");
+        if (v.category === "external") return Qt.resolvedUrl("icons/disk-external.svg");
+        if (v.category === "servers") return "network-server";
+        return v.iconName || "media-optical";
+    }
+    function openVolume(v) {
+        if (!v.mounted) places.mount(v.row);
+        host.newWindow(String(v.url) === "file:///" ? host.macintoshHD() : v.url);
+    }
+
+    // ---- The icons ------------------------------------------------------------------------
+    Repeater {
+        model: keysModel
+        delegate: Item {
+            id: slot
+            required property string key
+            readonly property var entry: desk.entryByKey[key] ?? ({})
+            readonly property var spot: desk.spotByKey[key] ?? [0, 0]
+            property bool ready: false
+            Component.onCompleted: {
+                const from = desk.originFor(key);
+                if (from) { x = from[0]; y = from[1]; }
+                ready = true;
+                x = Qt.binding(() => spot[0]);
+                y = Qt.binding(() => spot[1]);
+            }
+            readonly property var item: entry.kind === "file" ? entry.item : null
+            readonly property bool selected: entry.kind === "file" ? selection.has(entry.row)
+                : entry.kind === "volume" ? desk.volumeSelected === desk.volumes.indexOf(entry.volume)
+                : desk.expandedStack === entry.title
+            x: spot[0]
+            y: spot[1]
+            width: desk.cellWidth
+            height: desk.cellHeight
+            Behavior on x { enabled: slot.ready; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+            Behavior on y { enabled: slot.ready; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+
+            // The picture box (a pile of thumbnails for a stack).
+            Item {
+                id: pictureBox
+                width: desk.iconSize; height: desk.iconSize
+                x: desk.labelRight ? 6 : (parent.width - width) / 2
+                y: desk.labelRight ? (parent.height - height) / 2 : 6
+                opacity: dragger.dragging && slot.selected ? 0.45 : 1
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: parent.width + 12; height: parent.height + 8
+                    radius: 8
+                    color: slot.selected ? Qt.rgba(0, 0, 0, 0.28) : "transparent"
+                    border.color: slot.selected ? Qt.rgba(1, 1, 1, 0.35) : "transparent"
+                }
+                Kirigami.Icon {
+                    anchors.fill: parent
+                    visible: slot.entry.kind === "volume"
+                    source: slot.entry.kind === "volume" ? desk.volumeIcon(slot.entry.volume) : ""
+                }
+                FileIcon {
+                    anchors.fill: parent
+                    visible: slot.entry.kind === "file"
+                    url: slot.item ? slot.item.url : ""
+                    iconName: slot.item ? slot.item.iconName : ""
+                    mimeType: slot.item ? slot.item.mimeType : ""
+                    glyph: slot.item ? (slot.item.glyph || "") : ""
+                    preview: !!slot.item && !slot.item.isDir && desk.iconPreview
+                }
+                Repeater {
+                    model: slot.entry.kind === "stack" ? Math.min(3, slot.entry.members.length) : 0
+                    delegate: FileIcon {
+                        required property int index
+                        readonly property var member: slot.entry.members[Math.min(2, slot.entry.members.length - 1) - index].item
+                        anchors.centerIn: parent
+                        anchors.verticalCenterOffset: -index * 3
+                        width: parent.width * 0.86; height: width
+                        rotation: index === Math.min(2, slot.entry.members.length - 1) ? 0 : (index % 2 ? 6 : -6)
+                        url: member.url
+                        iconName: member.iconName
+                        mimeType: member.mimeType
+                        preview: desk.iconPreview
+                    }
+                }
+            }
+            // Name (blue pill when selected), tags and item info.
+            readonly property string label: entry.kind === "stack" ? entry.title : entry.kind === "volume" ? entry.volume.name : (item ? item.name : "")
+            readonly property string info: !desk.itemInfo ? ""
+                : entry.kind === "volume" ? (entry.volume.capacity || "")
+                : entry.kind === "stack" ? (entry.members.length === 1 ? qsTr("1 item") : qsTr("%1 items").arg(entry.members.length))
+                : (item ? (item.itemInfo || "") : "")
+            Rectangle {
+                x: name.x + (desk.labelRight ? -4 : (name.width - width) / 2)
+                y: name.y - 1
+                width: Math.min(name.contentWidth + 10, slot.width - 6)
+                height: name.contentHeight + 3
+                radius: 4
+                color: slot.selected && slot.entry.kind !== "stack" ? Kirigami.Theme.highlightColor : "transparent"
+            }
+            TagDots {
+                visible: !!slot.item
+                tags: slot.item ? (slot.item.tags || []) : []
+                x: desk.labelRight ? name.x + name.contentWidth + 4 : name.x + (name.width - name.contentWidth) / 2 - width - 3
+                y: name.y + 3
+            }
+            Text {
+                id: name
+                x: desk.labelRight ? pictureBox.x + pictureBox.width + 10 : 6
+                y: desk.labelRight ? (parent.height - contentHeight) / 2 - (infoText.visible ? 7 : 0) : pictureBox.y + pictureBox.height + 5
+                width: desk.labelRight ? parent.width - x - 6 : parent.width - 12
+                horizontalAlignment: desk.labelRight ? Text.AlignLeft : Text.AlignHCenter
+                text: slot.label
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideMiddle
+                color: "white"
+                font.pixelSize: desk.textSize
+                font.weight: Font.DemiBold
+                style: slot.selected ? Text.Normal : Text.Raised
+                styleColor: Qt.rgba(0, 0, 0, 0.75)
+            }
+            Text {
+                id: infoText
+                visible: slot.info !== ""
+                x: name.x
+                y: name.y + name.contentHeight + 1
+                width: name.width
+                horizontalAlignment: name.horizontalAlignment
+                text: slot.info
+                color: slot.entry.kind === "file" && slot.item && slot.item.isDir ? Qt.lighter(Kirigami.Theme.highlightColor, 1.5) : "white"
+                font.pixelSize: Math.max(9, desk.textSize - 2)
+                font.weight: Font.DemiBold
+                style: Text.Raised
+                styleColor: Qt.rgba(0, 0, 0, 0.75)
+            }
+
+            FolderDrop {
+                anchors.fill: parent
+                enabled: slot.entry.kind === "volume" || (!!slot.item && slot.item.isDir && !slot.selected)
+                target: slot.entry.kind === "volume" ? slot.entry.volume.url : (slot.item ? slot.item.url : "")
+            }
+            // Files: select, open, drag (move on the desktop, or anywhere else).
+            ItemDragger {
+                id: dragger
+                anchors.fill: parent
+                enabled: slot.entry.kind === "file"
+                row: slot.entry.row ?? -1
+                selection: selection
+                folderModel: desktopFolder
+                dragIcon: pictureBox
+                onDraggingChanged: {
+                    if (dragging) { desk.internalDrag = true; desk.dragStart = pressScene; }
+                    else Qt.callLater(() => desk.internalDrag = false);
+                }
+                onItemClicked: (modifiers, button, at) => {
+                    desk.volumeSelected = -1;
+                    if (button === Qt.RightButton) {
+                        if (!slot.selected) selection.only(slot.entry.row);
+                        const p = slot.mapToItem(surface, at.x, at.y);
+                        itemMenu.popup(p.x, p.y);
+                        return;
+                    }
+                    selection.click(slot.entry.row, modifiers);
+                    surface.forceActiveFocus();
+                }
+                onItemDoubleClicked: desk.openItem(slot.item)
+            }
+            // Disks and stacks.
+            MouseArea {
+                anchors.fill: parent
+                enabled: slot.entry.kind !== "file"
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onPressed: {
+                    selection.clear();
+                    desk.volumeSelected = slot.entry.kind === "volume" ? desk.volumes.indexOf(slot.entry.volume) : -1;
+                    surface.forceActiveFocus();
+                }
+                onClicked: mouse => {
+                    if (slot.entry.kind === "stack" && mouse.button === Qt.LeftButton) {
+                        // A stack fans out in place; click again to fold it.
+                        desk.expandedStack = desk.expandedStack === slot.entry.title ? "" : slot.entry.title;
+                        desk.rebuild();
+                        return;
+                    }
+                    if (slot.entry.kind === "volume" && mouse.button === Qt.RightButton) {
+                        volumeMenu.volume = slot.entry.volume;
+                        const p = mapToItem(surface, mouse.x, mouse.y);
+                        volumeMenu.popup(p.x, p.y);
+                    }
+                }
+                onDoubleClicked: if (slot.entry.kind === "volume") desk.openVolume(slot.entry.volume)
+            }
+        }
+    }
+
+    // ---- Menus --------------------------------------------------------------------------------
+    FinderMenu {
+        id: itemMenu
+        FinderMenuItem { text: qsTr("Open"); icon.name: "document-open-symbolic"; onTriggered: desk.selectedItems().forEach(i => desk.openItem(i)) }
+        FinderSeparator {}
+        FinderMenuItem { text: qsTr("Move to Trash"); icon.name: "user-trash-symbolic"; onTriggered: host.trash(desk.selectedUrls()) }
+        FinderSeparator {}
+        FinderMenuItem { text: qsTr("Get Info"); icon.name: "help-about-symbolic"; onTriggered: desk.getInfo(desk.selectedItems()) }
+        FinderMenuItem { text: qsTr("Rename"); icon.name: "edit-rename-symbolic"; enabled: selection.count === 1; onTriggered: rename.start(desk.selectedItems()[0]) }
+        FinderMenuItem {
+            text: selection.count === 1 ? qsTr("Compress “%1”").arg(desk.selectedItems()[0]?.name ?? "") : qsTr("Compress %1 Items").arg(selection.count)
+            icon.name: "archive-insert-symbolic"
+            onTriggered: host.compress(desk.selectedUrls())
+        }
+        FinderMenuItem { text: qsTr("Quick Look"); icon.name: "view-visible-symbolic"; onTriggered: quickLook.toggle(desk.selectedItems()[0]) }
+        FinderSeparator {}
+        FinderMenuItem { text: qsTr("Copy"); icon.name: "edit-copy-symbolic"; onTriggered: host.copyToClipboard(desk.selectedUrls(), false) }
+        FinderSeparator {}
+        Item {
+            implicitWidth: 230
+            implicitHeight: 30
+            Row {
+                x: 32
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 9
+                Repeater {
+                    model: ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray"]
+                    delegate: Rectangle {
+                        required property string modelData
+                        width: 15; height: 15; radius: 7.5
+                        color: tagColors.swatches[modelData]
+                        border.width: dot.containsMouse ? 2 : 0
+                        border.color: "white"
+                        MouseArea {
+                            id: dot
+                            anchors.fill: parent
+                            anchors.margins: -3
+                            hoverEnabled: true
+                            onClicked: { host.toggleTag(desk.selectedUrls(), parent.modelData); itemMenu.close(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    TagDots { id: tagColors; visible: false }
+
+    readonly property var sortKeys: [
+        { key: "none", text: qsTr("None") }, { key: "name", text: qsTr("Name") }, { key: "kind", text: qsTr("Kind") },
+        { key: "opened", text: qsTr("Date Last Opened") }, { key: "added", text: qsTr("Date Added") },
+        { key: "modified", text: qsTr("Date Modified") }, { key: "created", text: qsTr("Date Created") },
+        { key: "size", text: qsTr("Size") }, { key: "tags", text: qsTr("Tags") },
+    ]
+    FinderMenu {
+        id: backgroundMenu
+        FinderMenuItem { text: qsTr("New Folder"); icon.name: "folder-new-symbolic"; onTriggered: desk.newFolderAt(desk.menuPoint.x, desk.menuPoint.y) }
+        FinderSeparator {}
+        FinderMenuItem { text: qsTr("Get Info"); icon.name: "help-about-symbolic"; onTriggered: desk.getInfo([desktopFolder.selfItem()]) }
+        FinderMenuItem { text: qsTr("Change Wallpaper…"); icon.name: "preferences-desktop-wallpaper-symbolic"; onTriggered: host.changeWallpaper() }
+        FinderSeparator {}
+        FinderMenuItem { text: qsTr("Use Stacks"); checkable: true; checked: desk.useStacks; onTriggered: host.setSetting("DesktopStacks", !desk.useStacks) }
+        FinderMenu {
+            title: desk.useStacks ? qsTr("Group Stacks By") : qsTr("Sort By")
+            Repeater {
+                model: desk.useStacks ? desk.sortKeys.filter(k => ["kind", "opened", "added", "modified", "created", "tags"].indexOf(k.key) >= 0) : desk.sortKeys
+                delegate: FinderMenuItem {
+                    required property var modelData
+                    text: modelData.text
+                    checkable: true
+                    checked: desk.useStacks ? desk.stackGroup === modelData.key : desk.sortBy === modelData.key
+                    onTriggered: host.setSetting(desk.useStacks ? "DesktopStackGroup" : "DesktopSortBy", modelData.key)
+                }
+            }
+        }
+        FinderMenuItem { visible: !desk.useStacks; enabled: desk.sortBy === "none"; text: qsTr("Clean Up"); onTriggered: desk.cleanUp("") }
+        FinderMenu {
+            title: qsTr("Clean Up By")
+            enabled: !desk.useStacks && desk.sortBy === "none"
+            Repeater {
+                model: desk.sortKeys.filter(k => k.key !== "none")
+                delegate: FinderMenuItem {
+                    required property var modelData
+                    text: modelData.text
+                    onTriggered: desk.cleanUp(modelData.key)
+                }
+            }
+        }
+        FinderMenuItem { text: qsTr("Show View Options"); onTriggered: viewOptions.show() }
+        FinderSeparator {}
+        FinderMenuItem { text: qsTr("Paste Item"); icon.name: "edit-paste-symbolic"; onTriggered: host.paste(desk.desktopUrl) }
+    }
+
+    FinderMenu {
+        id: volumeMenu
+        property var volume: null
+        FinderMenuItem { text: qsTr("Open"); icon.name: "document-open-symbolic"; onTriggered: desk.openVolume(volumeMenu.volume) }
+        FinderSeparator { visible: !!volumeMenu.volume && volumeMenu.volume.ejectable }
+        FinderMenuItem {
+            visible: !!volumeMenu.volume && volumeMenu.volume.ejectable
+            text: qsTr("Eject “%1”").arg(volumeMenu.volume ? volumeMenu.volume.name : "")
+            icon.name: "media-eject-symbolic"
+            onTriggered: places.eject(volumeMenu.volume.row)
+        }
+    }
+
+    // ---- Rename, Get Info, Quick Look, View Options -------------------------------------------
+    QQC2.Popup {
+        id: rename
+        property var item: null
+        function start(target) {
+            item = target;
+            field.text = target.fileName || target.name;
+            open();
+            const dot = field.text.lastIndexOf(".");
+            field.select(0, dot > 0 ? dot : field.text.length);
+            field.forceActiveFocus();
+        }
+        anchors.centerIn: parent
+        modal: true
+        width: 340
+        padding: 14
+        background: Rectangle { radius: 14; color: "#2a2a2c"; border.color: Qt.rgba(1, 1, 1, 0.12) }
+        contentItem: QQC2.TextField {
+            id: field
+            onAccepted: {
+                rename.close();
+                // Keep its place under the new name.
+                const old = rename.item.fileName || rename.item.name;
+                if (desk.positions[old]) { desk.positions[text] = desk.positions[old]; delete desk.positions[old]; desk.savePositions(); }
+                host.rename(rename.item.url, text);
+            }
+            Keys.onEscapePressed: rename.close()
+        }
+    }
+    Component { id: infoWindow; InfoWindow {} }
+    function getInfo(items) { for (const item of items) app.keep(infoWindow.createObject(null, { item: item })); }
+    QuickLook {
+        id: quickLook
+        onStep: delta => {
+            if (desktopFolder.count === 0) return;
+            const to = Math.max(0, Math.min(desktopFolder.count - 1, (selection.current >= 0 ? selection.current : -1) + delta));
+            selection.only(to);
+            quickLook.item = desktopFolder.get(to);
+        }
+    }
+    DesktopViewOptions { id: viewOptions }
+}

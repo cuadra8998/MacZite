@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QPointer>
 class QAction;
+class KJob;
 #include <QFileSystemWatcher>
 #include <QSettings>
 #include <QStringList>
@@ -15,15 +16,19 @@ class FinderHost : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QUrl home READ home CONSTANT)
-    Q_PROPERTY(QUrl startUrl READ startUrl CONSTANT)
+    Q_PROPERTY(QUrl startUrl READ startUrl)
+    // Copies, moves and trashing in progress, for Finder's progress window:
+    // [{id, title, detail, percent}]
+    Q_PROPERTY(QVariantList operations READ operations NOTIFY operationsChanged)
 public:
     explicit FinderHost(const QUrl &start, QObject *parent = nullptr);
     QUrl home() const;
-    QUrl startUrl() const { return m_start; }
+    QUrl startUrl() const;
     Q_INVOKABLE void open(const QUrl &url) const;
     Q_INVOKABLE void openWith(const QUrl &url) const;
     Q_INVOKABLE void trash(const QList<QUrl> &urls) const;
-    Q_INVOKABLE void newFolder(const QUrl &dir, const QString &name) const;
+    // Returns the new folder's name (e.g. "untitled folder 2").
+    Q_INVOKABLE QString newFolder(const QUrl &dir, const QString &name) const;
     Q_INVOKABLE void rename(const QUrl &url, const QString &name) const;
     Q_INVOKABLE void copyToClipboard(const QList<QUrl> &urls, bool cut) const;
     Q_INVOKABLE void paste(const QUrl &dir) const;
@@ -64,6 +69,23 @@ public:
     Q_INVOKABLE void triggerFileAction(int id);
     // File > New Folder with Selection.
     Q_INVOKABLE void newFolderWith(const QUrl &dir, const QList<QUrl> &urls) const;
+    // A folder of links to every file in your home with this tag (the file
+    // indexer may not cover every folder, so Finder looks itself).
+    Q_INVOKABLE QUrl tagFolder(const QString &tag) const;
+    // Finder's sounds: MacZite's own, or the sound theme's.
+    Q_INVOKABLE void playSound(const QString &name) const;
+    // The desktop belongs to Finder: Plasma's own desktop icons go away.
+    Q_INVOKABLE void hidePlasmaDesktopIcons() const;
+    Q_INVOKABLE void changeWallpaper() const;
+    // Macintosh HD as on macOS: Applications, Library, System and Users.
+    Q_INVOKABLE QUrl macintoshHD() const;
+    // Small JSON documents in ~/.config/maczite (e.g. the desktop layout).
+    Q_INVOKABLE QVariant readJson(const QString &name) const;
+    Q_INVOKABLE void writeJson(const QString &name, const QVariant &value) const;
+    // A file's time in ms: "added", "created", "modified" or "opened".
+    Q_INVOKABLE qint64 fileTime(const QUrl &url, const QString &which) const;
+    QVariantList operations() const;
+    Q_INVOKABLE void stopOperation(int id) const;
     // [{name, url}] from "/" (or the scheme root) down to url, for the path bar.
     Q_INVOKABLE QVariantList pathParts(const QUrl &url) const;
     Q_INVOKABLE QString itemsAvailable(const QUrl &dir, int count) const;
@@ -71,10 +93,18 @@ Q_SIGNALS:
     void tagsChanged() const;
     void measured(const QUrl &url, qint64 bytes, qint64 items);
     void settingsChanged();
+    void windowRequested(const QUrl &url);
+    void operationsChanged();
 private:
     QUrl m_start;
     mutable QSettings m_settings;
     QFileSystemWatcher m_watcher;
     QList<QPointer<QAction>> m_fileActions;
+public:
+    struct Operation { int id; QPointer<KJob> job; QString verb; QString name; QString destination; int count; qint64 started; };
+    void watch(KJob *job, const QString &verb, const QList<QUrl> &sources, const QUrl &destination);
+private:
+    QList<Operation> m_operations;
+    int m_nextOperation = 1;
     QObject *m_fileActionOwner = nullptr;
 };
