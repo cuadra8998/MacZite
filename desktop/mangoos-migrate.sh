@@ -37,6 +37,9 @@ _mangoos_migrate() {
         sed -i 's/MacZite/MangoOS/g; s/maczite/mangoos/g' "$file"
     done
 
+    # The old-name Spotlight widget (installed per user before the rename).
+    rm -rf "$data/plasma/plasmoids/org.maczite.spotlight"
+
     # MacZite's own launchers in the user folder are replaced by the system's.
     for old in "$data"/applications/org.maczite.*.desktop "$cfg"/autostart/*maczite*.desktop; do
         [ -f "$old" ] && rm -f "$old"

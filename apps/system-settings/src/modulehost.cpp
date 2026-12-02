@@ -71,6 +71,20 @@ QObject *ModuleHost::load(const QString &pluginId)
         return nullptr;
     }
     module->load();
+    // As on macOS, a change takes effect at once: there is no Apply button,
+    // so save shortly after the page reports one (a slider drag or several
+    // quick clicks land as one save).
+    auto *applyTimer = new QTimer(module);
+    applyTimer->setSingleShot(true);
+    applyTimer->setInterval(250);
+    connect(applyTimer, &QTimer::timeout, module, [module] {
+        if (module->needsSave())
+            module->save();
+    });
+    connect(module, &KAbstractConfigModule::needsSaveChanged, applyTimer, [module, applyTimer] {
+        if (module->needsSave())
+            applyTimer->start();
+    });
     m_modules.insert(pluginId, module);
     m_lastError.clear();
     return module;

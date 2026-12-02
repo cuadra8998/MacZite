@@ -13,6 +13,22 @@ import sys
 TRASH = "offline/plasmoids/org.kde.mac-tahoe-liquid-kde.trashcan/contents/ui/main.qml"
 
 PATCHES = [
+    # One Settings app: the theme's "Acrylic Glass" paintbrush in the menu
+    # bar opens its own glass editor, which MangoOS System Settings already
+    # reaches (Appearance > More > Window Style). Don't add it to the menu
+    # bar, and don't put it back when the status icons are reordered.
+    ("offline/layouts/mac-tahoe.js", "no Acrylic Glass menu bar widget",
+     '    bar.addWidget("org.kde.mac-tahoe-liquid-kde.acrylicglass");\n',
+     '    // MangoOS: Acrylic Glass lives in System Settings, not the menu bar.\n'),
+    ("offline/look-and-feel/MacTahoeLiquidKde-Dark/contents/layouts/org.kde.plasma.desktop-layout.js", "no Acrylic Glass menu bar widget (dark)",
+     'bar.addWidget("org.kde.mac-tahoe-liquid-kde.acrylicglass");\n',
+     '// MangoOS: Acrylic Glass lives in System Settings, not the menu bar.\n'),
+    ("offline/look-and-feel/MacTahoeLiquidKde-Light/contents/layouts/org.kde.plasma.desktop-layout.js", "no Acrylic Glass menu bar widget (light)",
+     'bar.addWidget("org.kde.mac-tahoe-liquid-kde.acrylicglass");\n',
+     '// MangoOS: Acrylic Glass lives in System Settings, not the menu bar.\n'),
+    ("offline/layouts/migrate-status-controls.js", "don't re-add Acrylic Glass",
+     "if (themed && wifi && !widgets.some(function (w) { return w.type === glassId; })) {",
+     "if (false) { // MangoOS: no Acrylic Glass widget in the menu bar"),
     # Atomic Fedora (Bazzite): /home is a symlink to /var/home and the passwd
     # entry says /home/<user>. Tahoe's owned-assets code refuses any path that
     # goes through a symlink, so resolve the user's home to its real path.

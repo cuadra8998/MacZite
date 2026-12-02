@@ -90,6 +90,14 @@ if [[ -f "$tahoe" ]] && ! grep -qx "NoDisplay=true" "$tahoe"; then
     changed=1
 fi
 
+# MangoOS's widgets come with the system; an older copy in the user folder
+# (from the old per-user install) would hide the system's newer one.
+for widget in /usr/share/plasma/plasmoids/org.mangoos.*; do
+    [[ -d "$widget" ]] || continue
+    user_copy="${XDG_DATA_HOME:-$HOME/.local/share}/plasma/plasmoids/$(basename "$widget")"
+    [[ -d "$user_copy" ]] && rm -rf "$user_copy"
+done
+
 if (( changed )); then
     command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 >/dev/null 2>&1 || true
     command -v update-desktop-database >/dev/null && update-desktop-database "$USER_APPS" >/dev/null 2>&1 || true

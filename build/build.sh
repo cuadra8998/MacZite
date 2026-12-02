@@ -45,6 +45,12 @@ done
 test -x /usr/bin/mangoos-dock && test -x /usr/bin/mangoos-system-settings && test -x /usr/bin/mangoos-finder
 test -f /etc/xdg/autostart/org.mangoos.Dock.desktop && test -f /etc/xdg/autostart/mangoos-finder.desktop
 
+echo "==> Installing MangoOS's Plasma widgets system-wide"
+for widget in /usr/share/mangoos/plasmoids/*/; do
+    cp -r "$widget" /usr/share/plasma/plasmoids/
+done
+test -f /usr/share/plasma/plasmoids/org.mangoos.spotlight/metadata.json
+
 echo "==> Naming the system MangoOS"
 bash "$HERE/branding.sh"
 
