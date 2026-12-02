@@ -102,8 +102,8 @@ Flickable {
                             anchors.rightMargin: 6
                             radius: 6
                             // Accent in the active column, grey along the path.
-                            color: entry.selected ? (column.index === browser.activeColumn ? Kirigami.Theme.highlightColor : Qt.rgba(1, 1, 1, 0.14))
-                                : entryDrop.containsDrag ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
+                            color: entry.selected ? (column.index === browser.activeColumn ? Kirigami.Theme.highlightColor : Ink.wash(0.14))
+                                : entryDrop.containsDrag ? Ink.wash(0.14) : "transparent"
                         }
                         FileIcon {
                             id: entryIcon
@@ -122,7 +122,7 @@ Flickable {
                             anchors.verticalCenter: parent.verticalCenter
                             text: entry.name
                             elide: Text.ElideMiddle
-                            color: "white"
+                            color: Ink.text
                             font.pixelSize: 13
                         }
                         Text {
@@ -132,7 +132,7 @@ Flickable {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: entry.isDir
                             text: "›"
-                            color: Qt.rgba(1, 1, 1, 0.55)
+                            color: Ink.wash(0.55)
                             font.pixelSize: 15
                         }
                         FolderDrop { id: entryDrop; anchors.fill: parent; enabled: entry.isDir && !entry.selected; target: entry.url }
@@ -156,7 +156,7 @@ Flickable {
                         }
                     }
                 }
-                Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Qt.rgba(1, 1, 1, 0.08) }
+                Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Ink.wash(0.08) }
             }
         }
 
@@ -188,7 +188,7 @@ Flickable {
                     wrapMode: Text.WrapAnywhere
                     maximumLineCount: 2
                     elide: Text.ElideMiddle
-                    color: "white"
+                    color: Ink.text
                     font.pixelSize: 15
                     font.weight: Font.DemiBold
                 }
@@ -196,26 +196,26 @@ Flickable {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     text: browser.preview ? browser.preview.kind + " – " + browser.preview.sizeText : ""
-                    color: Qt.rgba(1, 1, 1, 0.55)
+                    color: Ink.wash(0.55)
                     font.pixelSize: 12
                 }
                 Item { width: 1; height: 12 }
                 Text {
                     text: qsTr("Information")
-                    color: "white"
+                    color: Ink.text
                     font.pixelSize: 13
                     font.weight: Font.DemiBold
                 }
-                Rectangle { width: parent.width; height: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                Rectangle { width: parent.width; height: 1; color: Ink.wash(0.1) }
                 Row {
                     width: parent.width
-                    Text { width: parent.width / 2; text: qsTr("Modified"); color: Qt.rgba(1, 1, 1, 0.55); font.pixelSize: 12 }
+                    Text { width: parent.width / 2; text: qsTr("Modified"); color: Ink.wash(0.55); font.pixelSize: 12 }
                     Text {
                         width: parent.width / 2
                         horizontalAlignment: Text.AlignRight
                         text: browser.preview ? browser.preview.modifiedText : ""
                         elide: Text.ElideRight
-                        color: "white"
+                        color: Ink.text
                         font.pixelSize: 12
                     }
                 }

@@ -28,8 +28,8 @@ Window {
     Rectangle {
         anchors.fill: parent
         radius: 18
-        color: Qt.rgba(0.11, 0.11, 0.12, 0.86)
-        border.color: Qt.rgba(1, 1, 1, 0.12)
+        color: Ink.tint(0.86)
+        border.color: Ink.wash(0.12)
     }
 
     // Title and the four tab buttons.
@@ -48,7 +48,7 @@ Window {
             anchors.horizontalCenter: parent.horizontalCenter
             y: 10
             text: [qsTr("General"), qsTr("Tags"), qsTr("Sidebar"), qsTr("Advanced")][settings.tab]
-            color: "white"
+            color: Ink.text
             font.pixelSize: 13
             font.weight: Font.DemiBold
         }
@@ -68,20 +68,20 @@ Window {
                     required property int index
                     width: 76; height: 48
                     radius: 10
-                    color: settings.tab === index ? Qt.rgba(1, 1, 1, 0.14) : (tabHover.hovered ? Qt.rgba(1, 1, 1, 0.06) : "transparent")
+                    color: settings.tab === index ? Ink.wash(0.14) : (tabHover.hovered ? Ink.wash(0.06) : "transparent")
                     Kirigami.Icon {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: 6
                         width: 20; height: 20
                         source: parent.modelData.icon
                         isMask: true
-                        color: settings.tab === parent.index ? Kirigami.Theme.highlightColor : "white"
+                        color: settings.tab === parent.index ? Kirigami.Theme.highlightColor : Ink.text
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: 29
                         text: parent.modelData.name
-                        color: "white"
+                        color: Ink.text
                         font.pixelSize: 11
                     }
                     HoverHandler { id: tabHover }
@@ -89,16 +89,16 @@ Window {
                 }
             }
         }
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Ink.wash(0.08) }
     }
 
-    component Heading: Text { color: "white"; font.pixelSize: 13; topPadding: 6 }
+    component Heading: Text { color: Ink.text; font.pixelSize: 13; topPadding: 6 }
     component Check: QQC2.CheckBox {
         property string key
         property bool fallback: true
         checked: settings.value(key, fallback)
         onToggled: settings.set(key, checked)
-        palette.windowText: "white"
+        palette.windowText: Ink.text
     }
 
     StackLayout {
@@ -140,7 +140,7 @@ Window {
                     spacing: 8
                     Check { key: "TagShown_" + parent.modelData; text: "" }
                     TagDots { tags: [parent.modelData]; size: 12 }
-                    Text { text: qsTr(parent.modelData); color: "white"; font.pixelSize: 13 }
+                    Text { text: qsTr(parent.modelData); color: Ink.text; font.pixelSize: 13 }
                 }
             }
         }

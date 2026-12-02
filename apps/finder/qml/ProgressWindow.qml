@@ -31,8 +31,8 @@ Window {
     Rectangle {
         anchors.fill: parent
         radius: 18
-        color: Qt.rgba(0.12, 0.12, 0.13, 0.86)
-        border.color: Qt.rgba(1, 1, 1, 0.12)
+        color: Ink.tint(0.86)
+        border.color: Ink.wash(0.12)
     }
     Item {
         width: parent.width
@@ -41,7 +41,7 @@ Window {
         Text {
             anchors.centerIn: parent
             text: progress.title
-            color: "white"
+            color: Ink.text
             font.pixelSize: 13
             font.weight: Font.DemiBold
         }
@@ -73,14 +73,14 @@ Window {
                         width: parent.width
                         elide: Text.ElideMiddle
                         text: modelData.title
-                        color: "white"
+                        color: Ink.text
                         font.pixelSize: 13
                     }
                     Rectangle {
                         width: parent.width
                         height: 6
                         radius: 3
-                        color: Qt.rgba(1, 1, 1, 0.14)
+                        color: Ink.wash(0.14)
                         Rectangle {
                             width: parent.width * Math.max(0.02, modelData.percent / 100)
                             height: parent.height
@@ -91,7 +91,7 @@ Window {
                     }
                     Text {
                         text: modelData.detail
-                        color: Qt.rgba(1, 1, 1, 0.55)
+                        color: Ink.wash(0.55)
                         font.pixelSize: 11
                     }
                 }
@@ -100,8 +100,8 @@ Window {
                     anchors.right: parent.right
                     y: 14
                     width: 20; height: 20; radius: 10
-                    color: stopMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.3) : Qt.rgba(1, 1, 1, 0.16)
-                    Text { anchors.centerIn: parent; text: "×"; color: "white"; font.pixelSize: 14 }
+                    color: stopMouse.containsMouse ? Ink.wash(0.3) : Ink.wash(0.16)
+                    Text { anchors.centerIn: parent; text: "×"; color: Ink.text; font.pixelSize: 14 }
                     MouseArea { id: stopMouse; anchors.fill: parent; hoverEnabled: true; onClicked: host.stopOperation(modelData.id) }
                 }
             }

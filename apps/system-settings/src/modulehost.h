@@ -54,6 +54,30 @@ public:
     Q_INVOKABLE void kwinLoadEffect(const QString &effect) const;
     Q_INVOKABLE void kwinUnloadEffect(const QString &effect) const;
     Q_INVOKABLE bool fileExists(const QString &path) const;
+    // Wallpapers to pick from, grouped as the Wallpaper page shows them:
+    // [{group, name, url, thumb, dark}]. url is what Plasma's image
+    // wallpaper takes (a package folder or an image file).
+    Q_INVOKABLE QVariantList wallpapers() const;
+    // Users & Groups. People with accounts (AccountsService, no system
+    // accounts): uid, userName, realName, admin, icon, current.
+    // Mice and trackpads as KWin sees them: every property of each pointer
+    // device (name, touchpad, naturalScroll, pointerAcceleration...) plus its path.
+    Q_INVOKABLE QVariantList inputDevices() const;
+    // Change one device setting live; KWin keeps it (kcminputrc) itself.
+    Q_INVOKABLE void setInputDevice(const QString &path, const QString &property, const QVariant &value) const;
+    Q_INVOKABLE QVariantList users() const;
+    // Groups people made (gid >= 1000, not a person's own group): name, gid, members.
+    Q_INVOKABLE QVariantList groups() const;
+    // A SHA-512 crypt hash for AccountsService's SetPassword.
+    Q_INVOKABLE QString hashPassword(const QString &password) const;
+    // Call AccountsService (path "" = the manager), letting polkit ask for
+    // the password. callback(ok, errorText, result).
+    Q_INVOKABLE void accounts(const QString &path, const QString &method, const QVariantList &args, const QJSValue &callback);
+    // An app's name and icon from its desktop entry id ("org.kde.konsole").
+    Q_INVOKABLE QVariantMap appInfo(const QString &desktopId) const;
+    // Minutes the computer was awake (on and not asleep) in each of the last
+    // `bins` periods of `binSeconds`, oldest first, from the system journal.
+    Q_INVOKABLE QVariantList awakeMinutes(int bins, int binSeconds) const;
 
 private:
     std::shared_ptr<QQmlEngine> m_engine;

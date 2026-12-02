@@ -21,8 +21,8 @@ Item {
     component Capsule: Rectangle {
         height: 34
         radius: 17
-        color: Qt.rgba(1, 1, 1, 0.08)
-        border.color: Qt.rgba(1, 1, 1, 0.07)
+        color: Ink.wash(0.08)
+        border.color: Ink.wash(0.07)
     }
     component ToolIcon: Item {
         id: tool
@@ -34,14 +34,14 @@ Item {
         Rectangle {
             anchors.centerIn: parent
             width: 30; height: 26; radius: 13
-            color: tool.checked ? Qt.rgba(1, 1, 1, 0.16) : (hover.hovered && tool.active ? Qt.rgba(1, 1, 1, 0.08) : "transparent")
+            color: tool.checked ? Ink.wash(0.16) : (hover.hovered && tool.active ? Ink.wash(0.08) : "transparent")
         }
         Kirigami.Icon {
             anchors.centerIn: parent
             width: 16; height: 16
             source: tool.icon
             isMask: true
-            color: "white"
+            color: Ink.text
             opacity: tool.active ? 0.9 : 0.3
         }
         HoverHandler { id: hover }
@@ -66,7 +66,7 @@ Item {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: toolbar.title
-            color: "white"
+            color: Ink.text
             font.pixelSize: 15
             font.weight: Font.Bold
             width: Math.min(implicitWidth, toolbar.width - right.width - 140)
@@ -134,21 +134,21 @@ Item {
                 width: 15; height: 15
                 source: "search-symbolic"
                 isMask: true
-                color: Qt.rgba(1, 1, 1, 0.6)
+                color: Ink.wash(0.6)
             }
             TextInput {
                 id: search
                 x: 32
                 width: parent.width - 44
                 anchors.verticalCenter: parent.verticalCenter
-                color: "white"
+                color: Ink.text
                 font.pixelSize: 13
                 clip: true
                 selectByMouse: true
                 Text {
                     visible: !search.text && !search.activeFocus
                     text: qsTr("Search")
-                    color: Qt.rgba(1, 1, 1, 0.45)
+                    color: Ink.wash(0.45)
                     font: search.font
                 }
                 Keys.onEscapePressed: { text = ""; focus = false; }

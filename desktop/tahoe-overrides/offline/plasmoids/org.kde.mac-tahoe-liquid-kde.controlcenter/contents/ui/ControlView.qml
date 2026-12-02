@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
+import org.kde.plasma.plasma5support as Support
 import QtQml.Models
 import org.kde.mac.tahoe.launcher as Native
 import "ControlStyle.js" as Style
@@ -54,6 +55,8 @@ Item {
         spring.to = 1;
         spring.restart();
     }
+    // The menu bar's Focus moon opens straight into the Focus module.
+    function openFocus() { openSection("FocusView.qml", focus); }
     function closeSection() {
         if (section === "") return;
         freezeInk(true);
@@ -134,6 +137,11 @@ Item {
     property bool preload: false
     Timer { interval: 4000; running: true; onTriggered: view.preload = true }
     ControlCommands { id: commands }
+    Support.DataSource {
+        id: settingsLauncher
+        engine: "executable"
+        onNewData: (source, data) => disconnectSource(source)
+    }
     // A press outside the tiles (the shadow margin) closes the panel, as on macOS.
     MouseArea {
         anchors.fill: parent; z: -1
@@ -348,13 +356,11 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
             }
+            // One Settings app: the controls are chosen in System Settings >
+            // Menu Bar, as Control Center's options are on macOS.
             onClicked: {
-                if (view.openControlSettings) {
-                    view.closeRequested();
-                    view.openControlSettings();
-                } else {
-                    view.openSection("EditControls.qml", edit);
-                }
+                view.closeRequested();
+                settingsLauncher.connectSource("mangoos-system-settings menubar");
             }
         }
     }

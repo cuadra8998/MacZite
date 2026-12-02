@@ -57,27 +57,27 @@ Item {
             wrapMode: Text.WrapAnywhere
             maximumLineCount: 3
             elide: Text.ElideMiddle
-            color: "white"
+            color: Ink.text
             font.pixelSize: 15
             font.weight: Font.DemiBold
         }
         Text {
             text: gallery.item ? gallery.item.kind + " – " + gallery.item.sizeText : ""
-            color: Qt.rgba(1, 1, 1, 0.55)
+            color: Ink.wash(0.55)
             font.pixelSize: 12
         }
         Item { width: 1; height: 14 }
-        Text { text: qsTr("Information"); color: "white"; font.pixelSize: 13; font.weight: Font.DemiBold }
-        Rectangle { width: parent.width; height: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+        Text { text: qsTr("Information"); color: Ink.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+        Rectangle { width: parent.width; height: 1; color: Ink.wash(0.1) }
         Row {
             width: parent.width
-            Text { width: parent.width / 2; text: qsTr("Modified"); color: Qt.rgba(1, 1, 1, 0.55); font.pixelSize: 12 }
+            Text { width: parent.width / 2; text: qsTr("Modified"); color: Ink.wash(0.55); font.pixelSize: 12 }
             Text {
                 width: parent.width / 2
                 horizontalAlignment: Text.AlignRight
                 text: gallery.item ? gallery.item.modifiedText : ""
                 elide: Text.ElideRight
-                color: "white"
+                color: Ink.text
                 font.pixelSize: 12
             }
         }

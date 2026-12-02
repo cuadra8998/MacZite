@@ -59,6 +59,15 @@ public:
     Q_INVOKABLE void measure(const QUrl &url);
     // Finder Settings, in mangoosrc [Finder] (shared with the desktop items).
     Q_INVOKABLE QVariant setting(const QString &key, const QVariant &fallback) const;
+    // System-wide look, set in System Settings > Appearance (mangoosrc [Appearance]).
+    // Light or dark, as the system appearance is now. Apps don't reload
+    // their palette while running, and Finder always runs, so it follows
+    // the appearance state file instead (see appearanceChanged).
+    Q_INVOKABLE bool darkAppearance() const;
+    Q_INVOKABLE QVariant appearance(const QString &key, const QVariant &fallback) const
+    {
+        return m_settings.value(QStringLiteral("Appearance/") + key, fallback);
+    }
     Q_INVOKABLE void setSetting(const QString &key, const QVariant &value);
     Q_INVOKABLE void newWindow(const QUrl &url) const;
     Q_INVOKABLE void emptyTrash() const;
@@ -96,12 +105,14 @@ Q_SIGNALS:
     void tagsChanged() const;
     void measured(const QUrl &url, qint64 bytes, qint64 items);
     void settingsChanged();
+    void appearanceChanged();
     void windowRequested(const QUrl &url);
     void operationsChanged();
 private:
     QUrl m_start;
     mutable QSettings m_settings;
     QFileSystemWatcher m_watcher;
+    QFileSystemWatcher m_appearanceWatcher;
     QList<QPointer<QAction>> m_fileActions;
 public:
     struct Operation { int id; QPointer<KJob> job; QString verb; QString name; QString destination; int count; qint64 started; };

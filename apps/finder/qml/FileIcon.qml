@@ -15,9 +15,13 @@ Item {
     // macOS 26 tints folders with the accent colour.
     readonly property bool isFolder: /^(folder|inode-directory|user-(home|desktop|trash-full)|user-)/.test(iconName) && !/trash/.test(iconName)
     layer.enabled: isFolder
+    // "Icon, widget & folder colour" (System Settings > Appearance); empty
+    // means the accent colour.
+    property string folderColour: String(host.appearance("FolderColour", ""))
+    Connections { target: host; function onSettingsChanged() { root.folderColour = String(host.appearance("FolderColour", "")); } }
     layer.effect: MultiEffect {
         colorization: 0.7
-        colorizationColor: Kirigami.Theme.highlightColor
+        colorizationColor: root.folderColour !== "" ? root.folderColour : Kirigami.Theme.highlightColor
         brightness: 0.18
         saturation: 0.05
     }

@@ -51,6 +51,9 @@ for widget in /usr/share/mangoos/plasmoids/*/; do
 done
 test -f /usr/share/plasma/plasmoids/org.mangoos.spotlight/metadata.json
 
+echo "==> MangoOS lock screen (macOS layout: clock at the top, user below)"
+python3 "$HERE/lockscreen-patch.py"
+
 echo "==> Naming the system MangoOS"
 bash "$HERE/branding.sh"
 

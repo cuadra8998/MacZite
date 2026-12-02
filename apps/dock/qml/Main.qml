@@ -17,6 +17,42 @@ import org.kde.mac.tahoe.launcher as Native
 
 Window {
     id: dock
+
+    // Light or dark, live: the Dock follows the system appearance itself
+    // (apps don't reload their palette while running). Text, menu and
+    // panel glass tints, and see-through overlays.
+    QtObject {
+        id: ink
+        property bool dark: host.darkAppearance()
+        readonly property color text: dark ? "white" : "#1d1d1f"
+        function panel(alpha) { return dark ? Qt.rgba(0.12, 0.12, 0.13, alpha) : Qt.rgba(0.97, 0.97, 0.98, alpha); }
+        function wash(alpha) { return dark ? Qt.rgba(1, 1, 1, alpha) : Qt.rgba(0, 0, 0, alpha * 0.85); }
+    }
+    Connections {
+        target: host
+        function onAppearanceChanged() {
+            ink.dark = host.darkAppearance();
+            iconRefresh.step = 0;
+            iconRefresh.restart();
+        }
+    }
+    // Icons are drawn once and kept; after a light/dark switch (which also
+    // changes the icon theme, a moment later) redraw them from the current
+    // theme by nudging their size by a pixel, as hovering does. A few times,
+    // to catch the icon theme arriving late.
+    property int iconNudge: 0
+    Timer { id: nudgeBack; interval: 80; onTriggered: dock.iconNudge = 0 }
+    Timer {
+        id: iconRefresh
+        property int step: 0
+        readonly property var delays: [350, 1200, 3500]
+        interval: delays[Math.min(step, delays.length - 1)]
+        onTriggered: {
+            dock.iconNudge = 1;
+            nudgeBack.restart();
+            if (++step < delays.length) restart();
+        }
+    }
     color: "transparent"
     visible: true
     width: Screen.width
@@ -503,7 +539,7 @@ Window {
         Kirigami.Icon {
             id: art
             anchors.centerIn: parent
-            width: slot.tiled ? parent.width * 0.78 : parent.width * slot.bodyScale
+            width: (slot.tiled ? parent.width * 0.78 : parent.width * slot.bodyScale) + dock.iconNudge
             height: width
             smooth: true
             roundToIconSize: false
@@ -513,7 +549,7 @@ Window {
             width: 4; height: 4; radius: 2
             anchors.horizontalCenter: parent.horizontalCenter
             y: dock.glassTop + dock.dockHeight - 7 - slot.y
-            color: Kirigami.Theme.textColor
+            color: ink.text
             opacity: 0.75
         }
     }
@@ -551,7 +587,7 @@ Window {
         width: 1
         height: Math.round(dock.dockHeight * 0.62)
         y: dock.glassTop + (dock.dockHeight - height) / 2
-        color: Kirigami.Theme.textColor
+        color: ink.text
         opacity: 0.25
     }
 
@@ -712,15 +748,15 @@ Window {
         radius: height / 2
         x: target >= 0 ? (dock.layout.x[target] + dock.layout.w[target] / 2 - width / 2) : 0
         y: target >= 0 ? (dock.iconBottom - dock.layout.w[target] - height - 10) : 0
-        color: Qt.rgba(0.12, 0.12, 0.13, 0.82)
-        border.color: Qt.rgba(1, 1, 1, 0.12)
+        color: ink.panel(0.82)
+        border.color: ink.wash(0.12)
         Text {
             id: labelText
             anchors.centerIn: parent
             width: Math.min(implicitWidth, 336)
             elide: Text.ElideRight
             text: nameLabel.text
-            color: "white"
+            color: ink.text
             font.pixelSize: 13
         }
     }
@@ -734,13 +770,13 @@ Window {
         x: dock.dragPoint.x - width / 2
         y: dock.dragPoint.y - dock.iconSize / 2 - height - 14
         z: 11
-        color: Qt.rgba(0.12, 0.12, 0.13, 0.82)
-        border.color: Qt.rgba(1, 1, 1, 0.12)
+        color: ink.panel(0.82)
+        border.color: ink.wash(0.12)
         Text {
             id: removeText
             anchors.centerIn: parent
             text: qsTr("Remove")
-            color: "white"
+            color: ink.text
             font.pixelSize: 13
         }
     }
@@ -823,14 +859,14 @@ Window {
                         width: Math.min(fanName.implicitWidth + 20, 220)
                         height: fanName.implicitHeight + 8
                         radius: height / 2
-                        color: fanMouse.containsMouse ? Kirigami.Theme.highlightColor : Qt.rgba(0.12, 0.12, 0.13, 0.85)
+                        color: fanMouse.containsMouse ? Kirigami.Theme.highlightColor : ink.panel(0.85)
                         Text {
                             id: fanName
                             anchors.centerIn: parent
                             width: Math.min(implicitWidth, 200)
                             elide: Text.ElideMiddle
                             text: fanItem.entry.name
-                            color: "white"
+                            color: fanMouse.containsMouse ? "white" : ink.text
                             font.pixelSize: 12
                         }
                     }
@@ -853,8 +889,8 @@ Window {
                 // Sits just above the top file, following the fan's curve.
                 x: fan.width - 77 + fan.shown * fan.shown * 1.6
                 y: fan.height - (fan.shown + 1) * fan.row + (fan.row - height) / 2
-                color: openMouse.containsMouse ? Kirigami.Theme.highlightColor : Qt.rgba(0.12, 0.12, 0.13, 0.85)
-                Kirigami.Icon { anchors.centerIn: parent; width: 16; height: 16; source: "go-next-symbolic"; isMask: true; color: "white" }
+                color: openMouse.containsMouse ? Kirigami.Theme.highlightColor : ink.panel(0.85)
+                Kirigami.Icon { anchors.centerIn: parent; width: 16; height: 16; source: "go-next-symbolic"; isMask: true; color: openMouse.containsMouse ? "white" : ink.text }
                 MouseArea {
                     id: openMouse
                     anchors.fill: parent
@@ -879,13 +915,13 @@ Window {
             Rectangle {
                 anchors.fill: parent
                 radius: 18
-                color: Qt.rgba(0.1, 0.1, 0.11, 0.72)
-                border.color: Qt.rgba(1, 1, 1, 0.1)
+                color: ink.panel(0.72)
+                border.color: ink.wash(0.1)
             }
             Text {
                 x: 16; y: 14
                 text: qsTr("Downloads")
-                color: "white"
+                color: ink.text
                 font.pixelSize: 15
                 font.weight: Font.DemiBold
             }
@@ -910,7 +946,7 @@ Window {
                                 anchors.fill: parent
                                 anchors.margins: 2
                                 radius: 8
-                                color: cellMouse.containsMouse ? (panel.grid ? Qt.rgba(1, 1, 1, 0.12) : Kirigami.Theme.highlightColor) : "transparent"
+                                color: cellMouse.containsMouse ? (panel.grid ? ink.wash(0.12) : Kirigami.Theme.highlightColor) : "transparent"
                             }
                             FileThumb {
                                 entry: cellItem.modelData
@@ -928,7 +964,7 @@ Window {
                                 elide: Text.ElideMiddle
                                 maximumLineCount: panel.grid ? 2 : 1
                                 wrapMode: panel.grid ? Text.WrapAnywhere : Text.NoWrap
-                                color: "white"
+                                color: cellMouse.containsMouse && !panel.grid ? "white" : ink.text
                                 font.pixelSize: panel.grid ? 11 : 13
                             }
                             MouseArea {
@@ -954,12 +990,12 @@ Window {
                 width: finderText.implicitWidth + 28
                 height: 26
                 radius: 13
-                color: finderMouse.containsMouse ? Kirigami.Theme.highlightColor : Qt.rgba(1, 1, 1, 0.1)
+                color: finderMouse.containsMouse ? Kirigami.Theme.highlightColor : ink.wash(0.1)
                 Text {
                     id: finderText
                     anchors.centerIn: parent
                     text: qsTr("Open in Finder")
-                    color: "white"
+                    color: finderMouse.containsMouse ? "white" : ink.text
                     font.pixelSize: 13
                 }
                 MouseArea {
@@ -1143,8 +1179,8 @@ Window {
         Rectangle {
             anchors.fill: parent
             radius: 18
-            color: Qt.rgba(0.1, 0.1, 0.11, 0.72)
-            border.color: Qt.rgba(1, 1, 1, 0.1)
+            color: ink.panel(0.72)
+            border.color: ink.wash(0.1)
         }
         Column {
             id: column
@@ -1162,12 +1198,15 @@ Window {
                     Component.onCompleted: panel.widest = Math.max(panel.widest, implicitWidth)
                     height: modelData.separator ? 11 : (modelData.submenuTitle ? 24 : 28)
                     readonly property bool active: !modelData.separator && !modelData.disabled
+                    // Hovered (or its submenu open): the accent pill, white text.
+                    readonly property bool hot: active && (entryMouse.containsMouse
+                        || (!!modelData.submenu && menu.subEntries === modelData.submenu))
                     Rectangle {
                         visible: entry.modelData.separator === true
                         anchors.centerIn: parent
                         width: parent.width - 16
                         height: 1
-                        color: Qt.rgba(1, 1, 1, 0.14)
+                        color: ink.wash(0.14)
                     }
                     Rectangle {
                         visible: entry.active && (entryMouse.containsMouse
@@ -1181,7 +1220,7 @@ Window {
                         x: 8
                         anchors.verticalCenter: parent.verticalCenter
                         text: "✓"
-                        color: "white"
+                        color: entry.hot ? "white" : ink.text
                         font.pixelSize: 14
                     }
                     Kirigami.Icon {
@@ -1191,7 +1230,7 @@ Window {
                         width: 14; height: 14
                         source: entry.modelData.icon ?? ""
                         isMask: true
-                        color: "white"
+                        color: entry.hot ? "white" : ink.text
                     }
                     // Long titles fade out at the end, like macOS, instead of
                     // running on or ending in an ellipsis.
@@ -1215,7 +1254,7 @@ Window {
                         Text {
                             id: entryText
                             text: entry.modelData.text ?? ""
-                            color: "white"
+                            color: entry.hot ? "white" : ink.text
                             opacity: entry.modelData.submenuTitle ? 0.45 : (entry.modelData.disabled ? 0.55 : 1)
                             font.pixelSize: entry.modelData.submenuTitle ? 12 : 14
                             font.weight: entry.modelData.submenuTitle ? Font.DemiBold : Font.Normal
@@ -1244,7 +1283,7 @@ Window {
                         anchors.rightMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         text: entry.modelData.detail ?? ""
-                        color: "white"
+                        color: entry.hot ? "white" : ink.text
                         opacity: 0.5
                         font.pixelSize: 13
                     }
@@ -1254,7 +1293,7 @@ Window {
                         anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
                         text: "›"
-                        color: "white"
+                        color: entry.hot ? "white" : ink.text
                         font.pixelSize: 15
                     }
                     MouseArea {
@@ -1327,8 +1366,8 @@ Window {
             rotation: 45
             x: Math.max(menuPanel.x + 20, Math.min(menuPanel.x + menuPanel.width - 34, menu.anchorX - 7))
             y: menuPanel.y + menuPanel.height - 8
-            color: Qt.rgba(0.13, 0.13, 0.14, 0.92)
-            border.color: Qt.rgba(1, 1, 1, 0.1)
+            color: ink.panel(0.92)
+            border.color: ink.wash(0.1)
             z: 19
         }
         // Submenus open beside their entry, to the right unless there's no room.

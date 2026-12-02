@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <QPalette>
+#include <QJsonObject>
 #include <KIO/Global>
 #include <KUrlMimeData>
 #include <QDrag>
@@ -56,6 +58,8 @@ static void track(KJob *job, const QString &verb = QString(), const QList<QUrl> 
         s_host->watch(job, verb, sources, destination);
 }
 
+namespace { QString appearanceState(); }
+
 FinderHost::FinderHost(const QUrl &start, QObject *parent)
     : QObject(parent)
     , m_start(start)
@@ -64,12 +68,37 @@ FinderHost::FinderHost(const QUrl &start, QObject *parent)
     s_host = this;
     if (!QFile::exists(m_settings.fileName())) m_settings.sync();
     m_watcher.addPath(m_settings.fileName());
+    const QString stateDir = QFileInfo(appearanceState()).absolutePath();
+    QDir().mkpath(stateDir);
+    m_appearanceWatcher.addPath(stateDir);
+    connect(&m_appearanceWatcher, &QFileSystemWatcher::directoryChanged, this, [this] { Q_EMIT appearanceChanged(); });
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this] {
         if (!m_watcher.files().contains(m_settings.fileName()) && QFile::exists(m_settings.fileName()))
             m_watcher.addPath(m_settings.fileName());
         m_settings.sync();
         Q_EMIT settingsChanged();
     });
+}
+
+namespace
+{
+QString appearanceState()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + QStringLiteral("/mac-tahoe-liquid-kde/appearance.json");
+}
+} // namespace
+
+bool FinderHost::darkAppearance() const
+{
+    QFile file(appearanceState());
+    if (file.open(QIODevice::ReadOnly)) {
+        const QJsonObject state = QJsonDocument::fromJson(file.readAll()).object();
+        const QString applied = state.value(QStringLiteral("applied")).toString();
+        if (!applied.isEmpty())
+            return applied != QLatin1String("light");
+    }
+    // No state file: the palette apps draw with.
+    return QGuiApplication::palette().color(QPalette::Window).lightness() < 128;
 }
 
 QUrl FinderHost::startUrl() const

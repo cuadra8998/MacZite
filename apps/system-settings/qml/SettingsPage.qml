@@ -18,7 +18,7 @@ Kirigami.ScrollablePage {
 
     ColumnLayout {
         id: column
-        width: Math.min(page.width - 32, 560)
+        width: Math.min(page.width - 40, 680)
         x: (page.width - width) / 2
         spacing: 6
     }

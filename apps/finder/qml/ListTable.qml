@@ -36,7 +36,7 @@ Item {
                     x: 8
                     anchors.verticalCenter: parent.verticalCenter
                     text: parent.modelData.title
-                    color: Qt.rgba(1, 1, 1, parent.sorted ? 0.85 : 0.55)
+                    color: Ink.wash(parent.sorted ? 0.85 : 0.55)
                     font.pixelSize: 12
                     font.weight: parent.sorted ? Font.DemiBold : Font.Normal
                 }
@@ -48,13 +48,13 @@ Item {
                     width: 10; height: 10
                     source: table.model.descending ? "arrow-down-symbolic" : "arrow-up-symbolic"
                     isMask: true
-                    color: Qt.rgba(1, 1, 1, 0.6)
+                    color: Ink.wash(0.6)
                 }
                 Rectangle {
                     visible: parent.index > 0
                     width: 1; height: 14
                     anchors.verticalCenter: parent.verticalCenter
-                    color: Qt.rgba(1, 1, 1, 0.12)
+                    color: Ink.wash(0.12)
                 }
                 TapHandler {
                     onTapped: {
@@ -65,7 +65,7 @@ Item {
             }
         }
     }
-    Rectangle { anchors.top: header.bottom; width: parent.width; height: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+    Rectangle { anchors.top: header.bottom; width: parent.width; height: 1; color: Ink.wash(0.08) }
 
     ListView {
         id: rows
@@ -122,8 +122,8 @@ Item {
                 anchors.rightMargin: 8
                 radius: 6
                 color: row.selected ? Kirigami.Theme.highlightColor
-                    : rowDrop.containsDrag ? Qt.rgba(1, 1, 1, 0.14)
-                    : (row.index % 2 ? Qt.rgba(1, 1, 1, 0.035) : "transparent")
+                    : rowDrop.containsDrag ? Ink.wash(0.14)
+                    : (row.index % 2 ? Ink.wash(0.035) : "transparent")
             }
             Row {
                 x: 12
@@ -155,7 +155,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: row.name
                         elide: Text.ElideMiddle
-                        color: "white"
+                        color: Ink.text
                         font.pixelSize: 13
                     }
                 }
@@ -171,7 +171,7 @@ Item {
                         text: modelData
                         elide: Text.ElideRight
                         horizontalAlignment: index === 1 ? Text.AlignRight : Text.AlignLeft
-                        color: row.selected ? "white" : Qt.rgba(1, 1, 1, 0.6)
+                        color: row.selected ? "#ffffff" : Ink.wash(0.6)
                         font.pixelSize: 13
                     }
                 }

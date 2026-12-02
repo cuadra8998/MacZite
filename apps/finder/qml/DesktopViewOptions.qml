@@ -29,8 +29,8 @@ Window {
     Rectangle {
         anchors.fill: parent
         radius: 18
-        color: Qt.rgba(0.12, 0.12, 0.13, 0.88)
-        border.color: Qt.rgba(1, 1, 1, 0.12)
+        color: Ink.tint(0.88)
+        border.color: Ink.wash(0.12)
     }
     Item {
         width: parent.width
@@ -42,10 +42,10 @@ Window {
             color: "#ff5f57"
             TapHandler { onTapped: options.close() }
         }
-        Text { anchors.centerIn: parent; text: options.title; color: "white"; font.pixelSize: 13; font.weight: Font.DemiBold }
+        Text { anchors.centerIn: parent; text: options.title; color: Ink.text; font.pixelSize: 13; font.weight: Font.DemiBold }
     }
-    component Label: Text { color: "white"; font.pixelSize: 12 }
-    component Line: Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+    component Label: Text { color: Ink.text; font.pixelSize: 12 }
+    component Line: Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Ink.wash(0.1) }
     readonly property var sortKeys: [["none", qsTr("None")], ["name", qsTr("Name")], ["kind", qsTr("Kind")],
         ["opened", qsTr("Date Last Opened")], ["added", qsTr("Date Added")], ["modified", qsTr("Date Modified")],
         ["created", qsTr("Date Created")], ["size", qsTr("Size")], ["tags", qsTr("Tags")]]
@@ -59,7 +59,7 @@ Window {
             text: qsTr("Use Stacks")
             checked: options.value("DesktopStacks", false)
             onToggled: options.set("DesktopStacks", checked)
-            palette.windowText: "white"
+            palette.windowText: Ink.text
         }
         RowLayout {
             Label { text: options.value("DesktopStacks", false) ? qsTr("Group by:") : qsTr("Sort by:") }
@@ -104,26 +104,26 @@ Window {
                 text: qsTr("Bottom")
                 checked: options.value("DesktopLabelPosition", "bottom") === "bottom"
                 onToggled: if (checked) options.set("DesktopLabelPosition", "bottom")
-                palette.windowText: "white"
+                palette.windowText: Ink.text
             }
             QQC2.RadioButton {
                 text: qsTr("Right")
                 checked: options.value("DesktopLabelPosition", "bottom") === "right"
                 onToggled: if (checked) options.set("DesktopLabelPosition", "right")
-                palette.windowText: "white"
+                palette.windowText: Ink.text
             }
         }
         QQC2.CheckBox {
             text: qsTr("Show item info")
             checked: options.value("DesktopItemInfo", true)
             onToggled: options.set("DesktopItemInfo", checked)
-            palette.windowText: "white"
+            palette.windowText: Ink.text
         }
         QQC2.CheckBox {
             text: qsTr("Show icon preview")
             checked: options.value("DesktopIconPreview", true)
             onToggled: options.set("DesktopIconPreview", checked)
-            palette.windowText: "white"
+            palette.windowText: Ink.text
         }
     }
 }

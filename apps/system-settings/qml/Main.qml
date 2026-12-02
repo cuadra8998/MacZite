@@ -1,60 +1,70 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MangoOS System Settings - macOS-style window: sidebar on the left,
-// the selected page on the right. Pages are either MangoOS's own (QML in
+// MangoOS System Settings, shaped like macOS Tahoe's window (and Finder's):
+// one rounded, frameless window; a floating glass sidebar with the traffic
+// lights, a search pill and the sections; back/forward in a glass capsule
+// beside the page title; the page below. Pages are MangoOS's own (QML in
 // this app), KDE settings pages embedded in place, or classic KDE pages
 // opened in their own window.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
+import QtQuick.Window
 import org.kde.kirigami as Kirigami
+import org.kde.mac.tahoe.launcher as Native
 
-Kirigami.ApplicationWindow {
+Kirigami.AbstractApplicationWindow {
     id: window
     title: currentSection ? currentSection.title : i18n("System Settings")
     width: 920
-    height: 640
-    minimumWidth: 720
-    minimumHeight: 460
+    height: 660
+    minimumWidth: 760
+    minimumHeight: 480
     visible: true
-    // macOS-like header: back/forward and the page title above the content.
-    pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.ToolBar
-    pageStack.globalToolBar.showNavigationButtons: Kirigami.ApplicationHeaderStyle.ShowBackButton | Kirigami.ApplicationHeaderStyle.ShowForwardButton
-    pageStack.columnView.columnResizeMode: Kirigami.ColumnView.SingleColumn
-    pageStack.defaultColumnWidth: width
+    flags: Qt.Window | Qt.FramelessWindowHint
+    color: "transparent"
+
+    readonly property int radius: visibility === Window.Maximized ? 0 : 22
+    readonly property int sidebarWidth: 224
+    readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
+    property alias pageStack: pages
 
     // kind: "page" = MangoOS QML page, "kcm" = embedded KDE page,
     //       "external" = classic KDE page in its own window,
     //       "tahoe" = Tahoe Liquid KDE settings section (until MangoOS's own page exists)
     readonly property var sections: [
         { header: true, title: "" },
-        { id: "wifi", title: i18n("Wi-Fi"), icon: "network-wireless-symbolic", color: "#1e88f6", kind: "kcm", target: "kcm_mobile_wifi", fallback: "kcm_networkmanagement" },
-        { id: "bluetooth", title: i18n("Bluetooth"), icon: "network-bluetooth-symbolic", color: "#1e88f6", kind: "kcm", target: "kcm_bluetooth" },
-        { id: "network", title: i18n("Network"), icon: "network-wired-symbolic", color: "#1e88f6", kind: "external", target: "kcm_networkmanagement" },
-        { id: "battery", title: i18n("Battery"), icon: "battery-full-symbolic", color: "#34c759", kind: "kcm", target: "kcm_powerdevilprofilesconfig" },
+        { id: "wifi", title: i18n("Wi-Fi"), icon: "network-wireless-symbolic", color: "#1e88f6", kind: "page", target: "WifiPage.qml", fallback: "kcm_mobile_wifi" },
+        { id: "bluetooth", title: i18n("Bluetooth"), icon: "network-bluetooth-symbolic", color: "#1e88f6", kind: "page", target: "BluetoothPage.qml", fallback: "kcm_bluetooth" },
+        { id: "network", title: i18n("Network"), icon: "network-wired-symbolic", color: "#1e88f6", kind: "page", target: "NetworkPage.qml", fallback: "kcm_networkmanagement" },
+        { id: "vpn", title: i18n("VPN"), icon: "network-vpn-symbolic", color: "#1e88f6", kind: "page", target: "VpnPage.qml" },
+        { id: "battery", title: i18n("Battery"), icon: "battery-full-symbolic", color: "#34c759", kind: "page", target: "BatteryPage.qml", fallback: "kcm_powerdevilprofilesconfig" },
         { header: true, title: "" },
         { id: "general", title: i18n("General"), icon: "configure-symbolic", color: "#8e8e93", kind: "page", target: "GeneralPage.qml" },
         { id: "accessibility", title: i18n("Accessibility"), icon: "preferences-desktop-accessibility-symbolic", color: "#1e88f6", kind: "kcm", target: "kcm_access" },
         { id: "appearance", title: i18n("Appearance"), icon: "preferences-desktop-theme-global-symbolic", color: "#1c1c1e", kind: "page", target: "AppearancePage.qml" },
         { id: "dock", title: i18n("Desktop & Dock"), icon: "preferences-desktop-symbolic", color: "#1c1c1e", kind: "page", target: "DockPage.qml" },
-        { id: "displays", title: i18n("Displays"), icon: "video-display-symbolic", color: "#1e88f6", kind: "kcm", target: "kcm_kscreen" },
+        { id: "displays", title: i18n("Displays"), icon: "video-display-symbolic", color: "#1e88f6", kind: "page", target: "DisplaysPage.qml", fallback: "kcm_kscreen" },
         { id: "menubar", title: i18n("Menu Bar"), icon: "view-split-top-bottom-symbolic", color: "#1c1c1e", kind: "page", target: "MenuBarPage.qml" },
-        { id: "wallpaper", title: i18n("Wallpaper"), icon: "preferences-desktop-wallpaper-symbolic", color: "#32ade6", kind: "kcm", target: "kcm_wallpaper" },
+        { id: "wallpaper", title: i18n("Wallpaper"), icon: "preferences-desktop-wallpaper-symbolic", color: "#32ade6", kind: "page", target: "WallpaperPage.qml" },
         { header: true, title: "" },
-        { id: "notifications", title: i18n("Notifications"), icon: "notifications-symbolic", color: "#ff3b30", kind: "kcm", target: "kcm_notifications" },
-        { id: "sound", title: i18n("Sound"), icon: "audio-volume-high-symbolic", color: "#ff2d55", kind: "kcm", target: "kcm_pulseaudio" },
+        { id: "notifications", title: i18n("Notifications"), icon: "notifications-symbolic", color: "#ff3b30", kind: "page", target: "NotificationsPage.qml", fallback: "kcm_notifications" },
+        { id: "sound", title: i18n("Sound"), icon: "audio-volume-high-symbolic", color: "#ff2d55", kind: "page", target: "SoundPage.qml", fallback: "kcm_pulseaudio" },
+        { id: "focus", title: i18n("Focus"), icon: Qt.resolvedUrl("../images/focus-moon.svg"), color: "#5e5ce6", kind: "page", target: "FocusPage.qml" },
         { header: true, title: "" },
-        { id: "lockscreen", title: i18n("Lock Screen"), icon: "system-lock-screen-symbolic", color: "#1c1c1e", kind: "kcm", target: "kcm_screenlocker" },
-        { id: "privacy", title: i18n("Privacy & Security"), icon: "security-high-symbolic", color: "#1e88f6", kind: "kcm", target: "kcm_app-permissions" },
-        { id: "users", title: i18n("Users & Groups"), icon: "system-users-symbolic", color: "#1e88f6", kind: "kcm", target: "kcm_users" },
+        { id: "lockscreen", title: i18n("Lock Screen"), icon: "system-lock-screen-symbolic", color: "#1c1c1e", kind: "page", target: "LockScreenPage.qml", fallback: "kcm_screenlocker" },
+        { id: "privacy", title: i18n("Privacy & Security"), icon: "security-high-symbolic", color: "#1e88f6", kind: "page", target: "PrivacyPage.qml", fallback: "kcm_app-permissions" },
+        { id: "users", title: i18n("Users & Groups"), icon: "system-users-symbolic", color: "#1e88f6", kind: "page", target: "UsersPage.qml", fallback: "kcm_users" },
         { header: true, title: "" },
-        { id: "keyboard", title: i18n("Keyboard"), icon: "input-keyboard-symbolic", color: "#8e8e93", kind: "kcm", target: "kcm_keyboard" },
-        { id: "shortcuts", title: i18n("Keyboard Shortcuts"), icon: "preferences-desktop-keyboard-shortcut-symbolic", color: "#8e8e93", kind: "kcm", target: "kcm_keys" },
-        { id: "mouse", title: i18n("Mouse"), icon: "input-mouse-symbolic", color: "#8e8e93", kind: "kcm", target: "kcm_mouse" },
-        { id: "trackpad", title: i18n("Trackpad"), icon: "input-touchpad-symbolic", color: "#8e8e93", kind: "kcm", target: "kcm_touchpad" },
+        { id: "keyboard", title: i18n("Keyboard"), icon: "input-keyboard-symbolic", color: "#8e8e93", kind: "page", target: "KeyboardPage.qml", fallback: "kcm_keyboard" },
+        { id: "mouse", title: i18n("Mouse"), icon: "input-mouse-symbolic", color: "#8e8e93", kind: "page", target: "MousePage.qml", fallback: "kcm_mouse" },
+        { id: "trackpad", title: i18n("Trackpad"), icon: "input-touchpad-symbolic", color: "#8e8e93", kind: "page", target: "TrackpadPage.qml", fallback: "kcm_touchpad" },
         { id: "printers", title: i18n("Printers & Scanners"), icon: "printer-symbolic", color: "#8e8e93", kind: "kcm", target: "kcm_printer_manager" },
         { id: "gamecontrollers", title: i18n("Game Controllers"), icon: "input-gamepad-symbolic", color: "#8e8e93", kind: "kcm", target: "kcm_gamecontroller" },
     ]
 
+    // "Sidebar icon size" (Appearance): small, medium or large; Finder too.
+    property string sidebarIconSize: moduleHost.readConfig("mangoosrc", "Appearance", "SidebarIconSize", "medium")
+    readonly property int sidebarTile: sidebarIconSize === "small" ? 17 : sidebarIconSize === "large" ? 24 : 20
     property var currentSection: null
     property string searchText: ""
     property QtObject currentModule: null
@@ -72,6 +82,7 @@ Kirigami.ApplicationWindow {
         }
         currentSection = section;
         currentModule = null;
+        forwardSubpage = null;
         pageStack.clear();
         if (section.kind === "page") {
             pageStack.push(Qt.resolvedUrl(section.target), { host: moduleHost });
@@ -98,11 +109,26 @@ Kirigami.ApplicationWindow {
 
     // A page inside the current section (General > Software Update): one of
     // ours (a .qml file) or a KDE page, pushed on top with a back button.
-    function openSubpage(target, title) {
+    // Back pops a sub-page; Forward reopens the one you came back from.
+    property var lastSubpage: null
+    property var forwardSubpage: null
+    function goBack() {
+        if (pageStack.depth > 1) {
+            forwardSubpage = lastSubpage;
+            pageStack.pop();
+        }
+    }
+    function goForward() {
+        if (forwardSubpage)
+            openSubpage(forwardSubpage.target, forwardSubpage.title, forwardSubpage.properties);
+    }
+    function openSubpage(target, title, properties) {
+        lastSubpage = { target: target, title: title, properties: properties };
+        forwardSubpage = null;
         while (pageStack.depth > 1)
             pageStack.pop();
         if (String(target).endsWith(".qml")) {
-            pageStack.push(Qt.resolvedUrl(target), { host: moduleHost });
+            pageStack.push(Qt.resolvedUrl(target), Object.assign({ host: moduleHost }, properties || {}));
             return;
         }
         if (moduleHost.isWidgetModule(target)) {
@@ -171,87 +197,290 @@ Kirigami.ApplicationWindow {
 
     Component.onCompleted: openPage(startPage || "general")
 
-    globalDrawer: Kirigami.OverlayDrawer {
+    // ---- The window ---------------------------------------------------------------------
+    // Glass behind the floating sidebar.
+    Native.ControlGlass {
+        window: window
+        maskWindow: false
+        surfaces: [{ x: 8, y: 8, width: window.sidebarWidth, height: window.height - 16, radius: 18 }]
+    }
+    // The body: opaque, rounded; the sidebar floats in it.
+    Rectangle {
+        anchors.fill: parent
+        radius: window.radius
+        color: Kirigami.Theme.backgroundColor
+        border.color: window.dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.12)
+    }
+    Rectangle {
+        id: sidebarPanel
+        x: 8; y: 8
+        width: window.sidebarWidth
+        height: window.height - 16
+        radius: 18
+        color: window.dark ? Qt.rgba(0.17, 0.17, 0.18, 0.55) : Qt.rgba(1, 1, 1, 0.55)
+        border.color: window.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.06)
+        // Drag the window by the sidebar's empty top.
+        DragHandler { target: null; onActiveChanged: if (active) window.startSystemMove() }
+    }
+
+    // ---- Sidebar: traffic lights, search, sections -----------------------------------------
+    Item {
         id: sidebar
-        modal: false
-        drawerOpen: true
-        handleVisible: false
-        edge: Qt.LeftEdge
-        width: 232
-        leftPadding: 10
-        rightPadding: 10
-        topPadding: 12
-        bottomPadding: 10
-        background: Rectangle {
-            color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor,
-                                                           Kirigami.Theme.textColor, 0.04)
-            Rectangle {
-                anchors.right: parent.right
-                width: 1
-                height: parent.height
-                color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor,
-                                                               Kirigami.Theme.textColor, 0.12)
+        anchors.fill: sidebarPanel
+
+        Row {
+            id: lights
+            x: 14; y: 14
+            spacing: 8
+            HoverHandler { id: lightsHover }
+            Repeater {
+                model: [
+                    { color: "#ff5f57", glyph: "×", action: () => window.close() },
+                    { color: "#febc2e", glyph: "−", action: () => window.showMinimized() },
+                    { color: "#28c840", glyph: "+", action: () => window.visibility === Window.Maximized ? window.showNormal() : window.showMaximized() },
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    width: 13; height: 13; radius: 6.5
+                    color: window.active || lightsHover.hovered ? modelData.color : (window.dark ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0, 0, 0, 0.15))
+                    Text {
+                        anchors.centerIn: parent
+                        visible: lightsHover.hovered
+                        text: parent.modelData.glyph
+                        color: Qt.rgba(0, 0, 0, 0.6)
+                        font.pixelSize: 11
+                        font.bold: true
+                    }
+                    TapHandler { onTapped: parent.modelData.action() }
+                }
             }
         }
-        contentItem: ColumnLayout {
-            spacing: 10
-            Kirigami.SearchField {
-                Layout.fillWidth: true
-                placeholderText: i18n("Search")
-                onTextChanged: window.searchText = text.toLowerCase()
+
+        // The search pill.
+        QQC2.TextField {
+            id: search
+            x: 10; y: 44
+            width: parent.width - 20
+            height: 30
+            leftPadding: 30
+            placeholderText: i18n("Search")
+            onTextChanged: window.searchText = text.toLowerCase()
+            background: Rectangle {
+                radius: 15
+                color: window.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.06)
+                Kirigami.Icon {
+                    x: 9; anchors.verticalCenter: parent.verticalCenter
+                    width: 14; height: 14
+                    source: "search-symbolic"
+                    opacity: 0.55
+                }
             }
-            QQC2.ScrollView {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                ListView {
-                    id: list
-                    clip: true
-                    model: window.sections.filter(s => window.searchText === ""
-                        ? true : !s.header && s.title.toLowerCase().includes(window.searchText))
-                    delegate: Item {
-                        id: row
-                        required property var modelData
-                        width: ListView.view.width
-                        height: modelData.header ? (window.searchText === "" ? 12 : 0) : 30
-                        visible: height > 0
-                        readonly property bool selected: window.currentSection && window.currentSection.id === modelData.id
+        }
+
+        ListView {
+            id: list
+            anchors.fill: parent
+            anchors.topMargin: 84
+            anchors.leftMargin: 8
+            anchors.rightMargin: 8
+            anchors.bottomMargin: 8
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: window.sections.filter(s => window.searchText === ""
+                ? true : !s.header && s.title.toLowerCase().includes(window.searchText))
+            delegate: Item {
+                id: row
+                required property var modelData
+                width: ListView.view.width
+                height: modelData.header ? (window.searchText === "" ? 14 : 0) : window.sidebarTile + 12
+                visible: height > 0
+                readonly property bool selected: window.currentSection && window.currentSection.id === modelData.id
+                Rectangle {
+                    anchors.fill: parent
+                    visible: !row.modelData.header
+                    radius: 8
+                    color: row.selected ? Kirigami.Theme.highlightColor : (hover.hovered ? Qt.rgba(0.5, 0.5, 0.5, 0.12) : "transparent")
+                }
+                RowLayout {
+                    visible: !row.modelData.header
+                    anchors.fill: parent
+                    anchors.leftMargin: 8
+                    spacing: 10
+                    Rectangle {
+                        Layout.preferredWidth: window.sidebarTile
+                        Layout.preferredHeight: window.sidebarTile
+                        radius: window.sidebarTile / 4.2
+                        color: row.modelData.color || "#8e8e93"
+                        // A faint top light, as Tahoe's icon tiles have.
                         Rectangle {
                             anchors.fill: parent
-                            visible: !row.modelData.header
-                            radius: 7
-                            color: row.selected ? "#0a64d6" : (hover.hovered ? Qt.rgba(0.5, 0.5, 0.5, 0.12) : "transparent")
-                        }
-                        RowLayout {
-                            visible: !row.modelData.header
-                            anchors.fill: parent
-                            anchors.leftMargin: 7
-                            spacing: 9
-                            Rectangle {
-                                Layout.preferredWidth: 20
-                                Layout.preferredHeight: 20
-                                radius: 5
-                                color: row.modelData.color || "#8e8e93"
-                                Kirigami.Icon {
-                                    anchors.centerIn: parent
-                                    width: 13
-                                    height: 13
-                                    source: row.modelData.icon || ""
-                                    isMask: true
-                                    color: "white"
-                                }
-                            }
-                            QQC2.Label {
-                                Layout.fillWidth: true
-                                text: row.modelData.title || ""
-                                elide: Text.ElideRight
-                                color: row.selected ? "white" : Kirigami.Theme.textColor
+                            radius: parent.radius
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.22) }
+                                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
                             }
                         }
-                        HoverHandler { id: hover }
-                        TapHandler { onTapped: window.select(row.modelData) }
+                        Kirigami.Icon {
+                            anchors.centerIn: parent
+                            width: Math.round(window.sidebarTile * 0.65)
+                            height: Math.round(window.sidebarTile * 0.65)
+                            source: row.modelData.icon || ""
+                            isMask: true
+                            color: "white"
+                        }
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        text: row.modelData.title || ""
+                        elide: Text.ElideRight
+                        color: row.selected ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                    }
+                }
+                HoverHandler { id: hover }
+                TapHandler { onTapped: window.select(row.modelData) }
+            }
+        }
+    }
+
+    // ---- Toolbar: back/forward capsule and the page title ----------------------------------------
+    Item {
+        id: toolbar
+        anchors.left: sidebarPanel.right
+        anchors.right: parent.right
+        anchors.top: parent.top
+        height: 58
+        DragHandler { target: null; onActiveChanged: if (active) window.startSystemMove() }
+        TapHandler { onDoubleTapped: window.visibility === Window.Maximized ? window.showNormal() : window.showMaximized() }
+
+        component NavButton: Item {
+            id: nav
+            property string icon
+            property bool active: true
+            signal clicked()
+            width: 34; height: 30
+            Rectangle {
+                anchors.centerIn: parent
+                width: 30; height: 26; radius: 13
+                color: navHover.hovered && nav.active ? Qt.rgba(0.5, 0.5, 0.5, 0.15) : "transparent"
+            }
+            Kirigami.Icon {
+                anchors.centerIn: parent
+                width: 16; height: 16
+                source: nav.icon
+                isMask: true
+                color: Kirigami.Theme.textColor
+                opacity: nav.active ? 0.9 : 0.3
+            }
+            HoverHandler { id: navHover }
+            TapHandler { enabled: nav.active; onTapped: nav.clicked() }
+        }
+        Row {
+            x: 14
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 12
+            Rectangle {
+                width: navRow.width + 4; height: 34
+                radius: 17
+                color: window.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.05)
+                border.color: window.dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.06)
+                Row {
+                    id: navRow
+                    x: 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    NavButton { icon: "go-previous-symbolic"; active: pages.depth > 1; onClicked: window.goBack() }
+                    NavButton { icon: "go-next-symbolic"; active: !!window.forwardSubpage; onClicked: window.goForward() }
+                }
+            }
+            Column {
+                anchors.verticalCenter: parent.verticalCenter
+                QQC2.Label {
+                    text: pages.currentItem ? pages.currentItem.title : ""
+                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.15
+                    font.weight: Font.Bold
+                }
+                QQC2.Label {
+                    visible: text !== ""
+                    text: pages.currentItem && pages.currentItem.subtitle !== undefined ? pages.currentItem.subtitle : ""
+                    opacity: 0.6
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                }
+            }
+        }
+
+        // KDE pages' own buttons (Printers' Add…, Bluetooth's Add Device…),
+        // which Plasma shows in its header: on the right of our toolbar.
+        Row {
+            anchors.right: parent.right
+            anchors.rightMargin: 16
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 8
+            Repeater {
+                model: pages.currentItem && pages.currentItem.actions ? pages.currentItem.actions : []
+                delegate: QQC2.Button {
+                    id: pageAction
+                    required property var modelData
+                    readonly property var kids: modelData.children ? Array.from(modelData.children).filter(c => c && c.text !== undefined) : []
+                    visible: modelData.visible !== false && modelData.text !== ""
+                    enabled: modelData.enabled !== false
+                    text: modelData.text
+                    icon.name: modelData.icon ? modelData.icon.name : ""
+                    display: modelData.displayHint !== undefined && (modelData.displayHint & 1) ? QQC2.AbstractButton.IconOnly : QQC2.AbstractButton.TextBesideIcon
+                    checkable: !!modelData.checkable
+                    checked: !!modelData.checked
+                    onClicked: kids.length ? actionMenu.popup(pageAction, 0, height) : modelData.trigger()
+                    QQC2.Menu {
+                        id: actionMenu
+                        Repeater {
+                            model: pageAction.kids
+                            delegate: QQC2.MenuItem {
+                                required property var modelData
+                                text: modelData.text
+                                icon.name: modelData.icon ? modelData.icon.name : ""
+                                enabled: modelData.enabled !== false
+                                onTriggered: modelData.trigger()
+                            }
+                        }
                     }
                 }
             }
+        }
+    }
+
+    // ---- The page ----------------------------------------------------------------------------------
+    Kirigami.PageRow {
+        id: pages
+        anchors.left: sidebarPanel.right
+        anchors.leftMargin: 4
+        anchors.right: parent.right
+        anchors.top: toolbar.bottom
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: window.radius / 2
+        anchors.rightMargin: 4
+        globalToolBar.style: Kirigami.ApplicationHeaderStyle.None
+        columnView.columnResizeMode: Kirigami.ColumnView.SingleColumn
+        defaultColumnWidth: width
+        clip: true
+    }
+
+    // ---- Resizing from the edges (the window has no frame) --------------------------------------------
+    Repeater {
+        model: [
+            { edges: Qt.LeftEdge, x: 0, y: 8, w: 6, h: -16, cursor: Qt.SizeHorCursor },
+            { edges: Qt.RightEdge, x: -6, y: 8, w: 6, h: -16, cursor: Qt.SizeHorCursor },
+            { edges: Qt.BottomEdge, x: 8, y: -6, w: -16, h: 6, cursor: Qt.SizeVerCursor },
+            { edges: Qt.TopEdge, x: 8, y: 0, w: -16, h: 4, cursor: Qt.SizeVerCursor },
+            { edges: Qt.BottomEdge | Qt.RightEdge, x: -12, y: -12, w: 12, h: 12, cursor: Qt.SizeFDiagCursor },
+            { edges: Qt.BottomEdge | Qt.LeftEdge, x: 0, y: -12, w: 12, h: 12, cursor: Qt.SizeBDiagCursor },
+        ]
+        delegate: MouseArea {
+            required property var modelData
+            enabled: window.visibility !== Window.Maximized
+            x: modelData.x < 0 ? window.width + modelData.x : modelData.x
+            y: modelData.y < 0 ? window.height + modelData.y : modelData.y
+            width: modelData.w <= 0 ? window.width + modelData.w : modelData.w
+            height: modelData.h <= 0 ? window.height + modelData.h : modelData.h
+            cursorShape: modelData.cursor
+            onPressed: window.startSystemResize(modelData.edges)
         }
     }
 }

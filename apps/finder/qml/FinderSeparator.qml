@@ -7,5 +7,5 @@ QQC2.MenuSeparator {
     bottomPadding: 4
     leftPadding: 10
     rightPadding: 10
-    contentItem: Rectangle { implicitHeight: 1; color: Qt.rgba(1, 1, 1, 0.12) }
+    contentItem: Rectangle { implicitHeight: 1; color: Ink.wash(0.12) }
 }

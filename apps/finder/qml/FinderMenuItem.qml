@@ -17,7 +17,7 @@ QQC2.MenuItem {
             visible: item.checked
             anchors.verticalCenter: parent.verticalCenter
             text: "✓"
-            color: "white"
+            color: item.highlighted && item.enabled ? "white" : Ink.text
             font.pixelSize: 13
         }
         Kirigami.Icon {
@@ -26,7 +26,7 @@ QQC2.MenuItem {
             width: 15; height: 15
             source: item.icon.name
             isMask: true
-            color: "white"
+            color: item.highlighted && item.enabled ? "white" : Ink.text
             opacity: item.enabled ? 0.9 : 0.35
         }
         Text {
@@ -36,7 +36,7 @@ QQC2.MenuItem {
             width: Math.min(implicitWidth, 300)
             elide: Text.ElideRight
             text: item.text
-            color: "white"
+            color: item.highlighted && item.enabled ? "white" : Ink.text
             opacity: item.enabled ? 1 : 0.35
             font.pixelSize: 13
         }
@@ -45,7 +45,7 @@ QQC2.MenuItem {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             text: "›"
-            color: "white"
+            color: item.highlighted && item.enabled ? "white" : Ink.text
             opacity: 0.8
             font.pixelSize: 16
         }

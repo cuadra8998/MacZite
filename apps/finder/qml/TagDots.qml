@@ -17,7 +17,8 @@ Row {
             required property string modelData
             width: dots.size; height: dots.size; radius: dots.size / 2
             color: dots.swatches[modelData]
-            border.color: "#1e1e1f"
+            // A ring in the surface colour cuts each dot out of the one behind it.
+            border.color: Ink.window
             border.width: 1
         }
     }

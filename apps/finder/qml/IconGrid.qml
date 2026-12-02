@@ -76,7 +76,7 @@ GridView {
             width: grid.iconSize + 12
             height: grid.iconSize + 12
             radius: 8
-            color: cell.selected || drop.containsDrag ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+            color: cell.selected || drop.containsDrag ? Ink.wash(0.12) : "transparent"
         }
         FileIcon {
             id: icon
@@ -113,7 +113,7 @@ GridView {
             width: cell.width - 12
             horizontalAlignment: Text.AlignHCenter
             text: cell.name
-            color: "white"
+            color: Ink.text
             font.pixelSize: 12
             wrapMode: Text.Wrap
             maximumLineCount: 2

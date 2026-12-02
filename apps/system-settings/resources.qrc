@@ -8,6 +8,28 @@
     <file>qml/SoftwareUpdatePage.qml</file>
     <file>qml/StoragePage.qml</file>
     <file>qml/DateTimePage.qml</file>
+    <file>qml/WallpaperPage.qml</file>
+    <file>qml/FocusPage.qml</file>
+    <file>qml/SoundPage.qml</file>
+    <file>qml/DisplaysPage.qml</file>
+    <file>qml/BatteryPage.qml</file>
+    <file>qml/NotificationsPage.qml</file>
+    <file>qml/NotificationAppPage.qml</file>
+    <file>qml/LockScreenPage.qml</file>
+    <file>qml/PrivacyPage.qml</file>
+    <file>qml/PrivacyAppsPage.qml</file>
+    <file>qml/FlatpakPermissions.qml</file>
+    <file>qml/UsersPage.qml</file>
+    <file>qml/KeyboardPage.qml</file>
+    <file>qml/MacSlider.qml</file>
+    <file>qml/MousePage.qml</file>
+    <file>qml/TrackpadPage.qml</file>
+    <file>qml/WifiPage.qml</file>
+    <file>qml/BluetoothPage.qml</file>
+    <file>qml/NetworkPage.qml</file>
+    <file>qml/NetworkServicePage.qml</file>
+    <file>qml/FirewallPage.qml</file>
+    <file>qml/VpnPage.qml</file>
     <file>qml/SharingPage.qml</file>
     <file>qml/StartupDiskPage.qml</file>
     <file>qml/MissingPage.qml</file>
@@ -19,5 +41,6 @@
     <file>qml/MenuBarPage.qml</file>
     <file>images/about-laptop.svg</file>
     <file>images/about-computer.svg</file>
+    <file>images/focus-moon.svg</file>
   </qresource>
 </RCC>

@@ -144,8 +144,8 @@ QQC2.ApplicationWindow {
         id: body
         anchors.fill: parent
         radius: window.radius
-        color: "#1e1e1f"
-        border.color: Qt.rgba(1, 1, 1, 0.1)
+        color: Ink.window
+        border.color: Ink.wash(0.1)
     }
     Rectangle {
         // The sidebar's glass shows through: cut it out of the body's colour.
@@ -153,8 +153,8 @@ QQC2.ApplicationWindow {
         width: window.sidebarWidth
         height: window.height - 16
         radius: 16
-        color: Qt.rgba(0.17, 0.17, 0.18, 0.55)
-        border.color: Qt.rgba(1, 1, 1, 0.08)
+        color: Ink.tint(0.55)
+        border.color: Ink.wash(0.08)
     }
 
     Sidebar {
@@ -217,13 +217,13 @@ QQC2.ApplicationWindow {
                     width: (tabBar.width - 6 * (window.tabs.length - 1)) / window.tabs.length
                     height: 28
                     radius: 14
-                    color: current ? Qt.rgba(1, 1, 1, 0.14) : (tabHover.hovered ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.03))
+                    color: current ? Ink.wash(0.14) : (tabHover.hovered ? Ink.wash(0.07) : Ink.wash(0.03))
                     Text {
                         anchors.centerIn: parent
                         width: Math.min(implicitWidth, parent.width - 50)
                         elide: Text.ElideMiddle
                         text: { window.history; window.historyIndex; return window.tabTitle(tab.index); }
-                        color: Qt.rgba(1, 1, 1, tab.current ? 0.95 : 0.6)
+                        color: Ink.wash(tab.current ? 0.95 : 0.6)
                         font.pixelSize: 12
                     }
                     Text {
@@ -231,7 +231,7 @@ QQC2.ApplicationWindow {
                         x: 10
                         anchors.verticalCenter: parent.verticalCenter
                         text: "×"
-                        color: Qt.rgba(1, 1, 1, 0.7)
+                        color: Ink.wash(0.7)
                         font.pixelSize: 14
                         TapHandler { onTapped: window.closeTab(tab.index) }
                     }
@@ -290,7 +290,7 @@ QQC2.ApplicationWindow {
                 anchors.centerIn: parent
                 visible: folder.count === 0 && !folder.loading
                 text: toolbar.searchText ? qsTr("No Results") : ""
-                color: Qt.rgba(1, 1, 1, 0.4)
+                color: Ink.wash(0.4)
                 font.pixelSize: 15
             }
 
@@ -320,7 +320,7 @@ QQC2.ApplicationWindow {
             anchors.bottom: parent.bottom
             width: parent.width
             height: (window.showPathBar ? 26 : 0) + 24
-            Rectangle { width: parent.width; height: 1; color: Qt.rgba(1, 1, 1, 0.07) }
+            Rectangle { width: parent.width; height: 1; color: Ink.wash(0.07) }
             Row {
                 visible: window.showPathBar
                 x: 14
@@ -336,7 +336,7 @@ QQC2.ApplicationWindow {
                         Text {
                             visible: parent.index > 0
                             text: "›"
-                            color: Qt.rgba(1, 1, 1, 0.4)
+                            color: Ink.wash(0.4)
                             font.pixelSize: 13
                             anchors.verticalCenter: parent.verticalCenter
                         }
@@ -347,7 +347,7 @@ QQC2.ApplicationWindow {
                         }
                         Text {
                             text: parent.modelData.name
-                            color: Qt.rgba(1, 1, 1, 0.7)
+                            color: Ink.wash(0.7)
                             font.pixelSize: 12
                             anchors.verticalCenter: parent.verticalCenter
                             TapHandler { onDoubleTapped: window.go(parent.parent.modelData.url) }
@@ -362,7 +362,7 @@ QQC2.ApplicationWindow {
                 text: selection.count > 0
                     ? qsTr("%1 of %2 selected").arg(selection.count).arg(folder.count)
                     : host.itemsAvailable(folder.url, folder.count)
-                color: Qt.rgba(1, 1, 1, 0.5)
+                color: Ink.wash(0.5)
                 font.pixelSize: 11
             }
         }
@@ -488,7 +488,7 @@ QQC2.ApplicationWindow {
                         width: 15; height: 15; radius: 7.5
                         color: tagDots.swatches[modelData]
                         border.width: on || dotMouse.containsMouse ? 2 : 0
-                        border.color: "white"
+                        border.color: "#ffffff"
                         MouseArea {
                             id: dotMouse
                             anchors.fill: parent
@@ -548,7 +548,7 @@ QQC2.ApplicationWindow {
         height: 380
         modal: true
         padding: 12
-        background: Rectangle { radius: 16; color: "#2a2a2c"; border.color: Qt.rgba(1, 1, 1, 0.12) }
+        background: Rectangle { radius: 16; color: Ink.raised; border.color: Ink.wash(0.12) }
         contentItem: Loader {
             active: shareSheet.opened
             sourceComponent: Component {
@@ -757,7 +757,7 @@ QQC2.ApplicationWindow {
         anchors.centerIn: parent
         modal: true
         title: qsTr("Are you sure you want to permanently erase the items in the Trash?")
-        QQC2.Label { text: qsTr("You can’t undo this action."); color: "white" }
+        QQC2.Label { text: qsTr("You can’t undo this action."); color: Ink.text }
         standardButtons: QQC2.Dialog.Cancel
         footer: QQC2.DialogButtonBox {
             QQC2.Button { text: qsTr("Cancel"); QQC2.DialogButtonBox.buttonRole: QQC2.DialogButtonBox.RejectRole }
@@ -794,7 +794,7 @@ QQC2.ApplicationWindow {
         anchors.centerIn: parent
         modal: true
         title: qsTr("Are you sure you want to change the extension from “.%1” to “.%2”?").arg(oldExt).arg(newExt)
-        QQC2.Label { text: qsTr("If you make this change, your document may open in a different application."); color: "white"; wrapMode: Text.Wrap; width: 360 }
+        QQC2.Label { text: qsTr("If you make this change, your document may open in a different application."); color: Ink.text; wrapMode: Text.Wrap; width: 360 }
         footer: QQC2.DialogButtonBox {
             QQC2.Button { text: qsTr("Keep “.%1”").arg(extensionDialog.oldExt); QQC2.DialogButtonBox.buttonRole: QQC2.DialogButtonBox.RejectRole }
             QQC2.Button { text: qsTr("Use “.%1”").arg(extensionDialog.newExt); QQC2.DialogButtonBox.buttonRole: QQC2.DialogButtonBox.AcceptRole }
@@ -850,7 +850,7 @@ QQC2.ApplicationWindow {
         modal: true
         width: 340
         padding: 14
-        background: Rectangle { radius: 14; color: "#2a2a2c"; border.color: Qt.rgba(1, 1, 1, 0.12) }
+        background: Rectangle { radius: 14; color: Ink.raised; border.color: Ink.wash(0.12) }
         contentItem: QQC2.TextField {
             id: field
             onAccepted: { renameDialog.close(); window.renameTo(renameDialog.item, text); }

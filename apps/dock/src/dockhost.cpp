@@ -2,6 +2,7 @@
 #include "dockhost.h"
 
 #include <QDesktopServices>
+#include <QPalette>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
@@ -28,11 +29,35 @@
 #include <QTextStream>
 #include <QUrl>
 
+namespace
+{
+QString appearanceState()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + QStringLiteral("/mac-tahoe-liquid-kde/appearance.json");
+}
+} // namespace
+
+bool DockHost::darkAppearance() const
+{
+    QFile file(appearanceState());
+    if (file.open(QIODevice::ReadOnly)) {
+        const QString applied = QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("applied")).toString();
+        if (!applied.isEmpty())
+            return applied != QLatin1String("light");
+    }
+    return QGuiApplication::palette().color(QPalette::Window).lightness() < 128;
+}
+
 DockHost::DockHost(QObject *parent)
     : QObject(parent)
     , m_settings(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/mangoosrc"),
                  QSettings::IniFormat)
 {
+    // Follow light/dark as it changes (the state file is replaced on each switch).
+    const QString stateDir = QFileInfo(appearanceState()).absolutePath();
+    QDir().mkpath(stateDir);
+    m_appearanceWatcher.addPath(stateDir);
+    connect(&m_appearanceWatcher, &QFileSystemWatcher::directoryChanged, this, [this] { Q_EMIT appearanceChanged(); });
     m_trashDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/Trash/info");
     QDir().mkpath(m_trashDir);
     m_trashWatcher.addPath(m_trashDir);

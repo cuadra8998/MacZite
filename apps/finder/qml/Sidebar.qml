@@ -6,6 +6,11 @@ import org.kde.kirigami as Kirigami
 
 Item {
     id: sidebar
+    // "Sidebar icon size" (System Settings > Appearance): small, medium, large.
+    property string iconSizeName: String(host.appearance("SidebarIconSize", "medium"))
+    Connections { target: host; function onSettingsChanged() { sidebar.iconSizeName = String(host.appearance("SidebarIconSize", "medium")); } }
+    readonly property int rowIcon: iconSizeName === "small" ? 14 : iconSizeName === "large" ? 20 : 16
+    readonly property int rowHeight: iconSizeName === "small" ? 24 : iconSizeName === "large" ? 34 : 28
     property url currentUrl
     signal placeClicked(url url)
     // Finder Settings > Sidebar: which kinds of entries show. Defaults follow
@@ -38,7 +43,7 @@ Item {
             delegate: Rectangle {
                 required property var modelData
                 width: 13; height: 13; radius: 6.5
-                color: window.active || lightsHover.hovered ? modelData.color : Qt.rgba(1, 1, 1, 0.18)
+                color: window.active || lightsHover.hovered ? modelData.color : Ink.wash(0.18)
                 Text {
                     anchors.centerIn: parent
                     visible: lightsHover.hovered
@@ -76,13 +81,13 @@ Item {
             readonly property bool current: String(url) === String(sidebar.currentUrl)
                 || (String(url) === "file:///" && String(sidebar.currentUrl) === String(host.macintoshHD()))
             width: list.width
-            height: 28 + (firstInSection ? 30 : 0)
+            height: sidebar.rowHeight + (firstInSection ? 30 : 0)
             Text {
                 visible: place.firstInSection
                 x: 8
                 y: place.index === 0 ? 8 : 12
                 text: place.modelData.section
-                color: Qt.rgba(1, 1, 1, 0.42)
+                color: Ink.wash(0.42)
                 font.pixelSize: 11
                 font.weight: Font.DemiBold
             }
@@ -90,7 +95,7 @@ Item {
                 id: rowBox
                 anchors.bottom: parent.bottom
                 width: parent.width
-                height: 28
+                height: sidebar.rowHeight
                 HoverHandler { id: rowHover }
                 TapHandler { onTapped: sidebar.placeClicked(place.modelData.tag ? host.tagFolder(place.modelData.tag) : place.url) }
                 FolderDrop { id: placeDrop; anchors.fill: parent; target: place.url }
@@ -98,8 +103,8 @@ Item {
             Rectangle {
                 anchors.fill: rowBox
                 radius: 8
-                color: placeDrop.containsDrag ? Qt.rgba(1, 1, 1, 0.2)
-                    : place.current ? Qt.rgba(1, 1, 1, 0.12) : (rowHover.hovered ? Qt.rgba(1, 1, 1, 0.05) : "transparent")
+                color: placeDrop.containsDrag ? Ink.wash(0.2)
+                    : place.current ? Ink.wash(0.12) : (rowHover.hovered ? Ink.wash(0.05) : "transparent")
             }
             TagDots {
                 visible: !!place.modelData.tag
@@ -113,7 +118,7 @@ Item {
                 visible: !place.modelData.tag
                 x: 8
                 anchors.verticalCenter: rowBox.verticalCenter
-                width: 16; height: 16
+                width: sidebar.rowIcon; height: sidebar.rowIcon
                 // Finder's sidebar symbols are accent-tinted outlines.
                 source: (place.iconName || "folder") + "-symbolic"
                 fallback: place.iconName || "folder"
@@ -128,7 +133,7 @@ Item {
                 anchors.verticalCenter: rowBox.verticalCenter
                 text: place.name
                 elide: Text.ElideRight
-                color: "white"
+                color: Ink.text
                 font.pixelSize: 13
             }
             Kirigami.Icon {
@@ -140,7 +145,7 @@ Item {
                 width: 14; height: 14
                 source: "media-eject-symbolic"
                 isMask: true
-                color: Qt.rgba(1, 1, 1, 0.55)
+                color: Ink.wash(0.55)
                 TapHandler { onTapped: places.eject(place.placeRow) }
             }
         }

@@ -15,7 +15,7 @@ QQC2.Menu {
     background: Rectangle {
         implicitWidth: 230
         radius: 13
-        color: Qt.rgba(0.16, 0.16, 0.17, 0.97)
-        border.color: Qt.rgba(1, 1, 1, 0.13)
+        color: Ink.tint(0.97)
+        border.color: Ink.wash(0.13)
     }
 }

@@ -679,7 +679,7 @@ Window {
         modal: true
         width: 340
         padding: 14
-        background: Rectangle { radius: 14; color: "#2a2a2c"; border.color: Qt.rgba(1, 1, 1, 0.12) }
+        background: Rectangle { radius: 14; color: Ink.raised; border.color: Ink.wash(0.12) }
         contentItem: QQC2.TextField {
             id: field
             onAccepted: {

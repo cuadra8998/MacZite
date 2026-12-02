@@ -38,8 +38,8 @@ Window {
     Rectangle {
         anchors.fill: parent
         radius: 22
-        color: Qt.rgba(0.11, 0.11, 0.12, 0.82)
-        border.color: Qt.rgba(1, 1, 1, 0.12)
+        color: Ink.tint(0.82)
+        border.color: Ink.wash(0.12)
     }
 
     Item {
@@ -69,7 +69,7 @@ Window {
                 width: Math.min(implicitWidth, parent.width - 320)
                 elide: Text.ElideMiddle
                 text: look.item ? look.item.name : ""
-                color: "white"
+                color: Ink.text
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
             }
@@ -82,12 +82,12 @@ Window {
                 width: openText.implicitWidth + 24
                 height: 26
                 radius: 13
-                color: openHover.hovered ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, 0.1)
+                color: openHover.hovered ? Ink.wash(0.18) : Ink.wash(0.1)
                 Text {
                     id: openText
                     anchors.centerIn: parent
                     text: look.item && look.item.isDir ? qsTr("Open") : qsTr("Open with %1").arg(parent.app)
-                    color: "white"
+                    color: Ink.text
                     font.pixelSize: 12
                 }
                 HoverHandler { id: openHover }
@@ -115,7 +115,7 @@ Window {
                 QQC2.TextArea {
                     readOnly: true
                     text: look.text
-                    color: "white"
+                    color: Ink.text
                     font.family: "monospace"
                     font.pixelSize: 12
                     wrapMode: TextEdit.Wrap
@@ -137,20 +137,20 @@ Window {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: look.item ? look.item.name : ""
-                    color: "white"
+                    color: Ink.text
                     font.pixelSize: 17
                     font.weight: Font.DemiBold
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: look.item ? look.item.kind + (look.item.isDir ? "" : " – " + look.item.sizeText) : ""
-                    color: Qt.rgba(1, 1, 1, 0.55)
+                    color: Ink.wash(0.55)
                     font.pixelSize: 13
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: look.item ? qsTr("Modified: %1").arg(look.item.modifiedText) : ""
-                    color: Qt.rgba(1, 1, 1, 0.55)
+                    color: Ink.wash(0.55)
                     font.pixelSize: 13
                 }
             }

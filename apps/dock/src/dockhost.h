@@ -46,8 +46,12 @@ public:
     // How much to enlarge an icon so its squircle body fills the slot, or 0
     // when it isn't a squircle (macOS 26 puts those on a grey tile).
     Q_INVOKABLE double squircleScale(const QVariant &icon);
+    // Light or dark as the system is now. The Dock always runs and apps
+    // don't reload their palette, so it follows the appearance state file.
+    Q_INVOKABLE bool darkAppearance() const;
 Q_SIGNALS:
     void trashChanged();
+    void appearanceChanged();
     // mangoosrc changed (System Settings, or another Dock instance).
     void settingsChanged();
     void downloadsChanged();
@@ -58,6 +62,7 @@ private:
     QFileSystemWatcher m_trashWatcher;
     QFileSystemWatcher m_settingsWatcher;
     QFileSystemWatcher m_downloadsWatcher;
+    QFileSystemWatcher m_appearanceWatcher;
     QString m_settingsPath;
     QString m_trashDir;
     bool m_trashFull = false;

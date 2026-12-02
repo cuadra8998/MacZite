@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MangoOS: macOS Tahoe-style menu bar battery.
+// MacZite: macOS Tahoe-style menu bar battery.
 // Thin outlined body that fills to the exact charge level, a small nub,
 // a bolt while plugged in, red when low, and an optional "72%" label to the
 // left (right-click > Show Percentage, off by default like macOS).
@@ -11,6 +11,7 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
 import org.kde.mac.tahoe.launcher as Native
+import org.kde.plasma.plasma5support as Support
 import "../../../org.kde.mac-tahoe-liquid-kde.controlcenter/contents/ui" as Controls
 
 PlasmoidItem {
@@ -29,6 +30,24 @@ PlasmoidItem {
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
 
     Power.BatteryControlModel { id: power }
+
+    // macOS: the battery turns yellow while Low Power Mode is on (the
+    // power-saver profile). Asked of the power-profiles service every few
+    // seconds; a tiny D-Bus call.
+    property bool lowPowerMode: false
+    Support.DataSource {
+        id: profileQuery
+        engine: "executable"
+        readonly property string command: "gdbus call --system --dest org.freedesktop.UPower.PowerProfiles --object-path /org/freedesktop/UPower/PowerProfiles --method org.freedesktop.DBus.Properties.Get org.freedesktop.UPower.PowerProfiles ActiveProfile"
+        onNewData: (source, data) => {
+            root.lowPowerMode = String(data.stdout).indexOf("power-saver") >= 0;
+            disconnectSource(source);
+        }
+    }
+    Timer {
+        interval: 4000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: profileQuery.connectSource(profileQuery.command)
+    }
     readonly property int level: Math.max(0, Math.min(100, Math.round(power.percent)))
     readonly property bool low: level <= 10 && !power.pluggedIn
 
@@ -37,8 +56,16 @@ PlasmoidItem {
     fullRepresentation: Item {
         id: button
         readonly property bool showPercent: Plasmoid.configuration.showPercentage && power.hasInternalBatteries
-        visible: power.hasInternalBatteries
-        implicitWidth: row.implicitWidth + 12
+        // macOS menu bar: grows in and shrinks out on a spring when shown
+        // or hidden (System Settings > Menu Bar), and when the percentage
+        // is switched on or off.
+        property real reveal: power.hasInternalBatteries && !Plasmoid.configuration.mangoosHidden ? 1 : 0
+        Behavior on reveal { SpringAnimation { spring: 4.5; damping: 0.3; epsilon: 0.005 } }
+        visible: reveal > 0.01
+        opacity: Math.min(1, reveal)
+        clip: true
+        implicitWidth: (row.implicitWidth + 12) * Math.max(0, reveal)
+        Behavior on implicitWidth { enabled: button.reveal >= 1; SpringAnimation { spring: 4.5; damping: 0.3; epsilon: 0.25 } }
         implicitHeight: 24
         Layout.minimumWidth: implicitWidth
         Layout.preferredWidth: implicitWidth
@@ -103,7 +130,7 @@ PlasmoidItem {
                         height: parent.height - 4
                         width: Math.max(root.level > 0 ? 2 : 0, (parent.width - 4) * root.level / 100)
                         radius: 1.8
-                        color: root.low ? "#ff453a" : glyph.fg
+                        color: root.low ? "#ff453a" : root.lowPowerMode ? "#ffd60a" : glyph.fg
                         antialiasing: true
                     }
 

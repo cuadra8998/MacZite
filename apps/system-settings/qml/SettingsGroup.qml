@@ -11,7 +11,7 @@ ColumnLayout {
     property string footer
     default property alias rows: inner.data
     Layout.fillWidth: true
-    Layout.topMargin: title ? 14 : 6
+    Layout.topMargin: title ? 18 : 8
     spacing: 6
     readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
 
@@ -24,10 +24,11 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: inner.implicitHeight
-        radius: 10
-        color: group.dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.04)
+        radius: 14
+        // Tahoe: groups a shade lighter than the window in dark, darker in light.
+        color: group.dark ? Qt.rgba(1, 1, 1, 0.065) : Qt.rgba(0, 0, 0, 0.04)
         border.width: 1
-        border.color: group.dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.05)
+        border.color: group.dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.06)
         ColumnLayout {
             id: inner
             anchors.fill: parent

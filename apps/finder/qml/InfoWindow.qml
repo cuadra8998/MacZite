@@ -38,8 +38,8 @@ Window {
     Rectangle {
         anchors.fill: parent
         radius: 18
-        color: Qt.rgba(0.11, 0.11, 0.12, 0.86)
-        border.color: Qt.rgba(1, 1, 1, 0.12)
+        color: Ink.tint(0.86)
+        border.color: Ink.wash(0.12)
     }
     Item {
         width: parent.width
@@ -56,14 +56,14 @@ Window {
             width: Math.min(implicitWidth, parent.width - 80)
             elide: Text.ElideMiddle
             text: info.title
-            color: "white"
+            color: Ink.text
             font.pixelSize: 13
             font.weight: Font.DemiBold
         }
     }
 
     component Section: Text {
-        color: "white"
+        color: Ink.text
         font.pixelSize: 12
         font.weight: Font.DemiBold
         topPadding: 10
@@ -73,8 +73,8 @@ Window {
         property string value
         width: column.width
         spacing: 6
-        Text { Layout.preferredWidth: 78; horizontalAlignment: Text.AlignRight; text: parent.label; color: Qt.rgba(1, 1, 1, 0.55); font.pixelSize: 11 }
-        Text { Layout.fillWidth: true; text: parent.value; wrapMode: Text.WrapAnywhere; color: "white"; font.pixelSize: 11 }
+        Text { Layout.preferredWidth: 78; horizontalAlignment: Text.AlignRight; text: parent.label; color: Ink.wash(0.55); font.pixelSize: 11 }
+        Text { Layout.fillWidth: true; text: parent.value; wrapMode: Text.WrapAnywhere; color: Ink.text; font.pixelSize: 11 }
     }
 
     QQC2.ScrollView {
@@ -97,13 +97,13 @@ Window {
                 Column {
                     width: column.width - 58
                     anchors.verticalCenter: parent.verticalCenter
-                    Text { width: parent.width; text: info.item.name; elide: Text.ElideMiddle; color: "white"; font.pixelSize: 14; font.weight: Font.DemiBold }
-                    Text { text: info.sizeText; color: Qt.rgba(1, 1, 1, 0.55); font.pixelSize: 11 }
-                    Text { text: qsTr("Modified: %1").arg(info.item.modifiedText); color: Qt.rgba(1, 1, 1, 0.55); font.pixelSize: 11 }
+                    Text { width: parent.width; text: info.item.name; elide: Text.ElideMiddle; color: Ink.text; font.pixelSize: 14; font.weight: Font.DemiBold }
+                    Text { text: info.sizeText; color: Ink.wash(0.55); font.pixelSize: 11 }
+                    Text { text: qsTr("Modified: %1").arg(info.item.modifiedText); color: Ink.wash(0.55); font.pixelSize: 11 }
                 }
             }
             TagDots { tags: info.tags; size: 12; topPadding: 6 }
-            Rectangle { width: parent.width; height: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+            Rectangle { width: parent.width; height: 1; color: Ink.wash(0.1) }
             Section { text: qsTr("General:") }
             Field { label: qsTr("Kind:"); value: info.item.kind }
             Field { label: qsTr("Size:"); value: info.sizeText }
