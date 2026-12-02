@@ -8,9 +8,13 @@ SRC="$HERE/plasmoids/org.mangoos.spotlight"
 DEST="${XDG_DATA_HOME:-$HOME/.local/share}/plasma/plasmoids/org.mangoos.spotlight"
 APPLETSRC="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
 
-mkdir -p "$(dirname "$DEST")"
-rm -rf "${DEST:?}"
-cp -r "$SRC" "$DEST"
+# The image installs the widget system-wide; a user copy is only for
+# systems without it (it would hide the system's newer one).
+if [[ ! -d /usr/share/plasma/plasmoids/org.mangoos.spotlight ]]; then
+    mkdir -p "$(dirname "$DEST")"
+    rm -rf "${DEST:?}"
+    cp -r "$SRC" "$DEST"
+fi
 
 # 1. Add the widget to the menu bar (the panel holding Control Center).
 script='
