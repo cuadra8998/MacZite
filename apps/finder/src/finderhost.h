@@ -25,6 +25,9 @@ public:
     QUrl home() const;
     QUrl startUrl() const;
     Q_INVOKABLE void open(const QUrl &url) const;
+    // Drag files out of Finder (to Finder, the desktop or any app, Flatpaks too).
+    // Returns the Qt::DropAction the target chose (0 when cancelled).
+    Q_INVOKABLE int startDrag(const QStringList &urls, const QVariant &image);
     Q_INVOKABLE void openWith(const QUrl &url) const;
     Q_INVOKABLE void trash(const QList<QUrl> &urls) const;
     // Returns the new folder's name (e.g. "untitled folder 2").

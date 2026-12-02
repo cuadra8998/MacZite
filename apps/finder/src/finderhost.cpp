@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <KIO/Global>
+#include <KUrlMimeData>
+#include <QDrag>
+#include <QGuiApplication>
+#include <QIcon>
+#include <QImage>
+#include <QMimeData>
+#include <QPixmap>
 #include "finderhost.h"
 
 #include <KApplicationTrader>
@@ -752,4 +760,32 @@ qint64 FinderHost::fileTime(const QUrl &url, const QString &which) const
         : which == QLatin1String("modified") ? info.lastModified() : info.birthTime();
     if (!time.isValid()) time = info.lastModified();
     return time.toMSecsSinceEpoch();
+}
+
+int FinderHost::startDrag(const QStringList &urls, const QVariant &image)
+{
+    QList<QUrl> list;
+    for (const QString &u : urls)
+        list << QUrl(u);
+    if (list.isEmpty())
+        return Qt::IgnoreAction;
+    auto *mime = new QMimeData;
+    // text/uri-list (and KDE's own list) for ordinary apps...
+    KUrlMimeData::setUrls(list, list, mime);
+    // ...and the document portal, so sandboxed apps (Flatpak Firefox,
+    // for example) are allowed to read the files they're given.
+    KUrlMimeData::exportUrlsToPortal(mime);
+    mime->setText(QStringList(urls).join(QLatin1Char('\n')));
+
+    auto *drag = new QDrag(this);
+    drag->setMimeData(mime);
+    QImage picture = image.value<QImage>();
+    if (picture.isNull())
+        picture = QIcon::fromTheme(KIO::iconNameForUrl(list.first())).pixmap(64, 64).toImage();
+    if (!picture.isNull()) {
+        const QPixmap pixmap = QPixmap::fromImage(picture.scaled(64, 64, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+        drag->setPixmap(pixmap);
+        drag->setHotSpot(QPoint(pixmap.width() / 2, pixmap.height() / 2));
+    }
+    return drag->exec(Qt::MoveAction | Qt::CopyAction | Qt::LinkAction, Qt::MoveAction);
 }
