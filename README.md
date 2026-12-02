@@ -2,7 +2,7 @@
 
 **The mac look, better gaming.**
 
-<img width="1919" height="1079" alt="Screenshot_20261201_034511" src="https://github.com/user-attachments/assets/040a5eed-b42e-431c-a646-9da9e40fd657" />
+<img width="1920" height="1080" alt="Screenshot_20261201_214130" src="https://github.com/user-attachments/assets/ce7aff5f-c69b-478f-b510-257cb88fbf7c" />
 
 
 MacZite is [Bazzite](https://bazzite.gg) with the
