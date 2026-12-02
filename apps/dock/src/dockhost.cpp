@@ -421,6 +421,15 @@ QVariantList DockHost::folderEntries(const QString &url, const QString &sort, in
 
 void DockHost::showInFileManager(const QString &url) const
 {
+    // MacZite's Finder: open the folder (a file's folder) in a new window.
+    const QString finder = QStandardPaths::findExecutable(QStringLiteral("maczite-finder"));
+    if (!finder.isEmpty()) {
+        QUrl target(url);
+        if (target.isLocalFile() && !QFileInfo(target.toLocalFile()).isDir())
+            target = target.adjusted(QUrl::RemoveFilename);
+        QProcess::startDetached(finder, {target.toString()});
+        return;
+    }
     // The freedesktop FileManager1 interface: Finder (Nautilus) opens the
     // folder with the file selected.
     QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.FileManager1"),

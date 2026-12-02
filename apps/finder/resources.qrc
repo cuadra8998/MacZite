@@ -1,0 +1,23 @@
+<RCC>
+    <qresource prefix="/">
+        <file>qml/Main.qml</file>
+        <file>qml/Sidebar.qml</file>
+        <file>qml/Toolbar.qml</file>
+        <file>qml/IconGrid.qml</file>
+        <file>qml/ListTable.qml</file>
+        <file>qml/FileIcon.qml</file>
+        <file>qml/Selection.qml</file>
+        <file>qml/SelectionBand.qml</file>
+        <file>qml/ItemDragger.qml</file>
+        <file>qml/FolderDrop.qml</file>
+        <file>qml/ColumnBrowser.qml</file>
+        <file>qml/GalleryView.qml</file>
+        <file>qml/QuickLook.qml</file>
+        <file>qml/TagDots.qml</file>
+        <file>qml/InfoWindow.qml</file>
+        <file>qml/FinderSettings.qml</file>
+        <file>qml/FinderMenu.qml</file>
+        <file>qml/FinderMenuItem.qml</file>
+        <file>qml/FinderSeparator.qml</file>
+    </qresource>
+</RCC>

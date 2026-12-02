@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Finder Settings (Ctrl+,): General, Tags, Sidebar and Advanced, as on macOS.
+// Every switch applies at once; the values live in macziterc [Finder].
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import QtQuick.Window
+import org.kde.kirigami as Kirigami
+import org.kde.mac.tahoe.launcher as Native
+
+Window {
+    id: settings
+    flags: Qt.Window | Qt.FramelessWindowHint
+    color: "transparent"
+    width: 430
+    height: 86 + pages.currentItem.implicitHeight + 24
+    title: qsTr("Finder Settings")
+    property int tab: 0
+
+    function value(key, fallback) { return host.setting(key, fallback); }
+    function set(key, v) { host.setSetting(key, v); }
+
+    Native.ControlGlass {
+        window: settings
+        maskWindow: false
+        surfaces: [{ x: 0, y: 0, width: settings.width, height: settings.height, radius: 18 }]
+    }
+    Rectangle {
+        anchors.fill: parent
+        radius: 18
+        color: Qt.rgba(0.11, 0.11, 0.12, 0.86)
+        border.color: Qt.rgba(1, 1, 1, 0.12)
+    }
+
+    // Title and the four tab buttons.
+    Item {
+        id: top
+        width: parent.width
+        height: 86
+        DragHandler { target: null; onActiveChanged: if (active) settings.startSystemMove() }
+        Rectangle {
+            x: 16; y: 14
+            width: 13; height: 13; radius: 6.5
+            color: "#ff5f57"
+            TapHandler { onTapped: settings.close() }
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 10
+            text: [qsTr("General"), qsTr("Tags"), qsTr("Sidebar"), qsTr("Advanced")][settings.tab]
+            color: "white"
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
+        }
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 32
+            spacing: 6
+            Repeater {
+                model: [
+                    { name: qsTr("General"), icon: "configure-symbolic" },
+                    { name: qsTr("Tags"), icon: "tag-symbolic" },
+                    { name: qsTr("Sidebar"), icon: "sidebar-show-symbolic" },
+                    { name: qsTr("Advanced"), icon: "preferences-other-symbolic" },
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    required property int index
+                    width: 76; height: 48
+                    radius: 10
+                    color: settings.tab === index ? Qt.rgba(1, 1, 1, 0.14) : (tabHover.hovered ? Qt.rgba(1, 1, 1, 0.06) : "transparent")
+                    Kirigami.Icon {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: 6
+                        width: 20; height: 20
+                        source: parent.modelData.icon
+                        isMask: true
+                        color: settings.tab === parent.index ? Kirigami.Theme.highlightColor : "white"
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: 29
+                        text: parent.modelData.name
+                        color: "white"
+                        font.pixelSize: 11
+                    }
+                    HoverHandler { id: tabHover }
+                    TapHandler { onTapped: settings.tab = parent.index }
+                }
+            }
+        }
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+    }
+
+    component Heading: Text { color: "white"; font.pixelSize: 13; topPadding: 6 }
+    component Check: QQC2.CheckBox {
+        property string key
+        property bool fallback: true
+        checked: settings.value(key, fallback)
+        onToggled: settings.set(key, checked)
+        palette.windowText: "white"
+    }
+
+    StackLayout {
+        id: pages
+        anchors.top: top.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.margins: 20
+        currentIndex: settings.tab
+        readonly property Item currentItem: children[currentIndex]
+
+        // ---- General ---------------------------------------------------------
+        ColumnLayout {
+            spacing: 2
+            Heading { text: qsTr("Show these items on the desktop:") }
+            Check { key: "Desktop_harddisks"; fallback: false; text: qsTr("Hard disks") }
+            Check { key: "Desktop_external"; text: qsTr("External disks") }
+            Check { key: "Desktop_cds"; text: qsTr("CDs, DVDs, and iPods") }
+            Check { key: "Desktop_servers"; fallback: false; text: qsTr("Connected servers") }
+            Heading { text: qsTr("New Finder windows show:"); topPadding: 14 }
+            QQC2.ComboBox {
+                readonly property var keys: ["home", "desktop", "documents", "downloads", "recents"]
+                model: [qsTr("Home"), qsTr("Desktop"), qsTr("Documents"), qsTr("Downloads"), qsTr("Recents")]
+                currentIndex: Math.max(0, keys.indexOf(String(settings.value("NewWindowTarget", "home"))))
+                onActivated: settings.set("NewWindowTarget", keys[currentIndex])
+            }
+            Item { implicitHeight: 8 }
+            Check { key: "OpenFoldersInTabs"; text: qsTr("Open folders in tabs instead of new windows") }
+        }
+
+        // ---- Tags --------------------------------------------------------------
+        ColumnLayout {
+            spacing: 2
+            Heading { text: qsTr("Show these tags in the sidebar:") }
+            Repeater {
+                model: ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray"]
+                delegate: RowLayout {
+                    required property string modelData
+                    spacing: 8
+                    Check { key: "TagShown_" + parent.modelData; text: "" }
+                    TagDots { tags: [parent.modelData]; size: 12 }
+                    Text { text: qsTr(parent.modelData); color: "white"; font.pixelSize: 13 }
+                }
+            }
+        }
+
+        // ---- Sidebar ------------------------------------------------------------
+        ColumnLayout {
+            spacing: 2
+            Heading { text: qsTr("Favorites") }
+            Check { key: "Sidebar_recents"; text: qsTr("Recents") }
+            Check { key: "Sidebar_desktop"; text: qsTr("Desktop") }
+            Check { key: "Sidebar_documents"; text: qsTr("Documents") }
+            Check { key: "Sidebar_downloads"; text: qsTr("Downloads") }
+            Check { key: "Sidebar_movies"; text: qsTr("Movies") }
+            Check { key: "Sidebar_music"; text: qsTr("Music") }
+            Check { key: "Sidebar_pictures"; text: qsTr("Pictures") }
+            Check { key: "Sidebar_home"; text: qsTr("Home") }
+            Heading { text: qsTr("Locations"); topPadding: 10 }
+            Check { key: "Sidebar_harddisks"; fallback: false; text: qsTr("Hard disks") }
+            Check { key: "Sidebar_external"; text: qsTr("External disks") }
+            Check { key: "Sidebar_cds"; text: qsTr("CDs, DVDs, and iOS Devices") }
+            Check { key: "Sidebar_network"; text: qsTr("Network") }
+            Heading { text: qsTr("Tags"); topPadding: 10 }
+            Check { key: "Sidebar_tags"; text: qsTr("Recent Tags") }
+        }
+
+        // ---- Advanced -------------------------------------------------------------
+        ColumnLayout {
+            spacing: 2
+            Check { key: "ShowExtensions"; fallback: false; text: qsTr("Show all filename extensions") }
+            Check { key: "WarnExtension"; text: qsTr("Show warning before changing an extension") }
+            Check { key: "WarnEmptyTrash"; text: qsTr("Show warning before emptying the Trash") }
+            QQC2.CheckBox {
+                text: qsTr("Remove items from the Trash after 30 days")
+                checked: host.trashLifetime() === 30
+                onToggled: host.setTrashLifetime(checked ? 30 : 0)
+            }
+            Heading { text: qsTr("Keep folders on top:"); topPadding: 10 }
+            Check { key: "FoldersFirst"; fallback: false; text: qsTr("In windows when sorting by name") }
+            Check {
+                key: "DesktopFoldersFirst"
+                text: qsTr("On Desktop")
+                onToggled: host.setDesktopFoldersFirst(checked)
+            }
+        }
+    }
+}

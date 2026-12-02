@@ -55,13 +55,17 @@ for id in "${!NAMES[@]}"; do
     tmp="$(mktemp "$USER_APPS/.maczite.XXXXXX")"
     # Rename only the main [Desktop Entry] name; drop its translations so the
     # macOS name shows in every language. Action sections keep their names.
-    awk -v name="${NAMES[$id]}" -v marker="$MARKER" '
+    # With MacZite's own Finder installed, Nautilus stays only as a helper.
+    hide=0
+    [[ "$id" == org.gnome.Nautilus ]] && command -v maczite-finder >/dev/null && hide=1
+    awk -v name="${NAMES[$id]}" -v marker="$MARKER" -v hide="$hide" '
         /^\[/ { section = $0 }
         section == "[Desktop Entry]" && /^Name=/      { print "Name=" name; next }
         section == "[Desktop Entry]" && /^Name\[/     { next }
         section == "[Desktop Entry]" && $0 == marker  { next }
+        section == "[Desktop Entry]" && hide == 1 && /^NoDisplay=/ { next }
         { print }
-        section == "[Desktop Entry]" && /^\[Desktop Entry\]$/ { print marker }
+        section == "[Desktop Entry]" && /^\[Desktop Entry\]$/ { print marker; if (hide == 1) print "NoDisplay=true" }
     ' "$src" > "$tmp"
     if [[ -f "$target" ]] && cmp -s "$tmp" "$target"; then
         rm -f "$tmp"

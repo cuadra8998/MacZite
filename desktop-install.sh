@@ -67,6 +67,12 @@ SPOT=/usr/share/maczite/add-spotlight.sh
 echo "==> Adding Spotlight to the menu bar"
 bash "$SPOT" || true
 
+# MacZite's Finder opens folders (Nautilus stays installed as a helper).
+if command -v maczite-finder >/dev/null; then
+    echo "==> Making Finder the default file manager"
+    xdg-mime default org.maczite.Finder.desktop inode/directory
+fi
+
 # The MacZite Dock replaces Tahoe's Plasma dock panel (when it's installed).
 if command -v maczite-dock >/dev/null; then
     HANDOVER=/usr/share/maczite/dock-handover.sh

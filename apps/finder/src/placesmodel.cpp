@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "placesmodel.h"
+
+#include <QAction>
+#include <QStandardPaths>
+#include <Solid/Device>
+#include <Solid/NetworkShare>
+#include <Solid/OpticalDisc>
+#include <Solid/StorageDrive>
+#include <QIcon>
+
+PlacesModel::PlacesModel(QObject *parent)
+    : KFilePlacesModel(parent)
+{
+    for (auto signal : {&QAbstractItemModel::rowsInserted, &QAbstractItemModel::rowsRemoved})
+        connect(this, signal, this, &PlacesModel::sidebarChanged);
+    connect(this, &QAbstractItemModel::dataChanged, this, &PlacesModel::sidebarChanged);
+    connect(this, &QAbstractItemModel::modelReset, this, &PlacesModel::sidebarChanged);
+}
+
+// Which Finder Settings > Sidebar switch an entry belongs to.
+QString PlacesModel::category(const QModelIndex &i) const
+{
+    const QUrl u = url(i);
+    if (u.scheme() == QLatin1String("recentdocuments")) return QStringLiteral("recents");
+    if (u.scheme() == QLatin1String("remote") || u.scheme() == QLatin1String("network")) return QStringLiteral("network");
+    if (isDevice(i)) {
+        // The system disk's own partitions (boot, the OSTree root) are part
+        // of Macintosh HD; macOS doesn't list them separately.
+        if (u.isLocalFile()) {
+            const QString path = u.toLocalFile();
+            for (const char *system : {"/boot", "/sysroot", "/etc", "/var", "/usr", "/efi"})
+                if (path == QLatin1String(system) || path.startsWith(QLatin1String(system) + QLatin1Char('/')))
+                    return QStringLiteral("system");
+        }
+        Solid::Device device = deviceForIndex(i);
+        if (device.is<Solid::OpticalDisc>()) return QStringLiteral("cds");
+        if (device.is<Solid::NetworkShare>()) return QStringLiteral("servers");
+        for (Solid::Device d = device; d.isValid(); d = d.parent()) {
+            if (const auto *drive = d.as<Solid::StorageDrive>())
+                return drive->isHotpluggable() || drive->isRemovable() ? QStringLiteral("external") : QStringLiteral("harddisks");
+        }
+        return QStringLiteral("external");
+    }
+    if (u.isLocalFile()) {
+        const QString path = u.toLocalFile();
+        if (path == QLatin1String("/")) return QStringLiteral("harddisks");
+        const QList<std::pair<QStandardPaths::StandardLocation, const char *>> folders{
+            {QStandardPaths::HomeLocation, "home"}, {QStandardPaths::DesktopLocation, "desktop"},
+            {QStandardPaths::DocumentsLocation, "documents"}, {QStandardPaths::DownloadLocation, "downloads"},
+            {QStandardPaths::MusicLocation, "music"}, {QStandardPaths::PicturesLocation, "pictures"},
+            {QStandardPaths::MoviesLocation, "movies"}};
+        for (const auto &[location, id] : folders)
+            if (path == QStandardPaths::writableLocation(location)) return QString::fromLatin1(id);
+    }
+    return QStringLiteral("other");
+}
+
+QVariantList PlacesModel::volumes() const
+{
+    // Disks and servers for the desktop (Finder Settings > General).
+    QVariantList list;
+    for (int r = 0; r < rowCount(); ++r) {
+        const QModelIndex i = index(r, 0);
+        const QString kind = category(i);
+        if (kind != QLatin1String("harddisks") && kind != QLatin1String("external") && kind != QLatin1String("cds")
+            && kind != QLatin1String("servers"))
+            continue;
+        if (isDevice(i) && setupNeeded(i) && kind == QLatin1String("harddisks"))
+            continue; // unmounted internal partitions
+        const QUrl u = url(i);
+        QString name = KFilePlacesModel::data(i, Qt::DisplayRole).toString();
+        if (u.isLocalFile() && u.path() == QLatin1String("/")) name = tr("Macintosh HD");
+        list << QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("url"), u}, {QStringLiteral("row"), r},
+                            {QStringLiteral("iconName"), data(i, IconRole2)}, {QStringLiteral("category"), kind},
+                            {QStringLiteral("ejectable"), data(i, EjectableRole)},
+                            {QStringLiteral("mounted"), !setupNeeded(i)}};
+    }
+    return list;
+}
+
+void PlacesModel::mount(int row)
+{
+    const QModelIndex i = index(row, 0);
+    if (setupNeeded(i))
+        requestSetup(i);
+}
+
+QVariantList PlacesModel::sidebar() const
+{
+    QVariantList favorites, locations;
+    for (int r = 0; r < rowCount(); ++r) {
+        const QModelIndex i = index(r, 0);
+        if (isHidden(i))
+            continue;
+        const QUrl u = url(i);
+        // macOS keeps the Trash in the Dock; "Recent Locations" has no Finder twin.
+        if (u.scheme() == QLatin1String("trash") || u.scheme() == QLatin1String("recentlyused"))
+            continue;
+        QString name = KFilePlacesModel::data(i, Qt::DisplayRole).toString();
+        if (u.isLocalFile() && u.path() == QLatin1String("/"))
+            name = tr("Macintosh HD");
+        if (u.scheme() == QLatin1String("recentdocuments"))
+            name = tr("Recents");
+        if (name.isEmpty())
+            name = u.fileName().isEmpty() ? u.toDisplayString() : u.fileName();
+        const GroupType group = groupType(i);
+        const bool favorite = group == PlacesType || group == RecentlySavedType;
+        QVariantMap entry{{QStringLiteral("section"), favorite ? tr("Favorites") : tr("Locations")},
+                          {QStringLiteral("name"), name}, {QStringLiteral("url"), u},
+                          {QStringLiteral("iconName"), data(i, IconRole2)}, {QStringLiteral("row"), r},
+                          {QStringLiteral("ejectable"), data(i, EjectableRole)},
+                          {QStringLiteral("category"), category(i)}};
+        // Recents leads the Favorites, as on macOS.
+        if (u.scheme() == QLatin1String("recentdocuments")) favorites.prepend(entry);
+        else (favorite ? favorites : locations).append(entry);
+    }
+    // macOS's colour tags, each listing every file with that tag.
+    QVariantList tags;
+    for (const char *tag : {"Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray"}) {
+        const QString name = QString::fromLatin1(tag);
+        tags << QVariantMap{{QStringLiteral("section"), tr("Tags")}, {QStringLiteral("name"), name},
+                            {QStringLiteral("url"), QUrl(QStringLiteral("tags:/") + name)}, {QStringLiteral("iconName"), QString()},
+                            {QStringLiteral("tag"), name}, {QStringLiteral("row"), -1},
+                            {QStringLiteral("ejectable"), false}, {QStringLiteral("category"), QStringLiteral("tags")}};
+    }
+    return favorites + locations + tags;
+}
+
+QHash<int, QByteArray> PlacesModel::roleNames() const
+{
+    return {{NameRole, "name"}, {UrlRole2, "url"}, {IconRole2, "iconName"}, {SectionRole, "section"},
+            {EjectableRole, "ejectable"}, {IsTrashRole, "isTrash"}, {HiddenRole, "hidden"}};
+}
+
+QVariant PlacesModel::data(const QModelIndex &index, int role) const
+{
+    switch (role) {
+    case NameRole: return KFilePlacesModel::data(index, Qt::DisplayRole);
+    case UrlRole2: return url(index);
+    case IconRole2: {
+        const QIcon icon = KFilePlacesModel::data(index, Qt::DecorationRole).value<QIcon>();
+        return icon.name();
+    }
+    case SectionRole: {
+        // macOS: Favorites, then Locations (devices and network).
+        const GroupType group = groupType(index);
+        if (group == PlacesType || group == RecentlySavedType || group == SearchForType)
+            return tr("Favorites");
+        if (group == TagsType)
+            return tr("Tags");
+        return tr("Locations");
+    }
+    case EjectableRole: return isDevice(index) && url(index).isLocalFile() && url(index).path() != QLatin1String("/");
+    case IsTrashRole: return url(index).scheme() == QLatin1String("trash");
+    }
+    return KFilePlacesModel::data(index, role);
+}
+
+void PlacesModel::eject(int row)
+{
+    const QModelIndex i = index(row, 0);
+    if (QAction *action = ejectActionForIndex(i))
+        action->trigger();
+    else if (QAction *action = teardownActionForIndex(i))
+        action->trigger();
+}

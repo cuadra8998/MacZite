@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// One row of a macOS menu: a monochrome icon, the label, an optional check
+// or submenu chevron; the hover is an accent-coloured rounded bar.
+import QtQuick
+import QtQuick.Controls as QQC2
+import org.kde.kirigami as Kirigami
+
+QQC2.MenuItem {
+    id: item
+    property string detail
+    implicitHeight: visible ? 26 : 0
+    leftPadding: 8
+    rightPadding: 8
+    contentItem: Item {
+        implicitWidth: label.implicitWidth + 60 + (item.subMenu ? 20 : 0)
+        Text {
+            visible: item.checked
+            anchors.verticalCenter: parent.verticalCenter
+            text: "✓"
+            color: "white"
+            font.pixelSize: 13
+        }
+        Kirigami.Icon {
+            visible: !item.checked && item.icon.name !== ""
+            anchors.verticalCenter: parent.verticalCenter
+            width: 15; height: 15
+            source: item.icon.name
+            isMask: true
+            color: "white"
+            opacity: item.enabled ? 0.9 : 0.35
+        }
+        Text {
+            id: label
+            x: 24
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, 300)
+            elide: Text.ElideRight
+            text: item.text
+            color: "white"
+            opacity: item.enabled ? 1 : 0.35
+            font.pixelSize: 13
+        }
+        Text {
+            visible: !!item.subMenu
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            text: "›"
+            color: "white"
+            opacity: 0.8
+            font.pixelSize: 16
+        }
+    }
+    indicator: Item { implicitWidth: 0 }
+    arrow: Item { implicitWidth: 0 }
+    background: Rectangle {
+        implicitWidth: 220
+        radius: 7
+        color: item.highlighted && item.enabled ? Kirigami.Theme.highlightColor : "transparent"
+    }
+}

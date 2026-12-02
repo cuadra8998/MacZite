@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Finder
+Comment=Browse your files
+Exec=maczite-finder %U
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileManager;Utility;Core;
+MimeType=inode/directory;
+StartupWMClass=maczite-finder

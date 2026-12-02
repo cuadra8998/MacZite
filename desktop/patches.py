@@ -108,6 +108,57 @@ PATCHES = [
     ("scripts/dock_preferences.py", "magnification up to 250% (Tahoe settings)",
      'RANGES = {"dockMagnification": (100, 150),',
      'RANGES = {"dockMagnification": (100, 250),'),
+    # macOS shows an app's own app menu under its bold name. Qt apps such as
+    # MacZite's Finder export it as a first menu titled with the app's name;
+    # fold that into the name's menu instead of listing the name twice.
+    ("offline/plasmoids/org.kde.mac.tahoe.liquid.globalmenu/appmenumodel.h", "app menu under the app name (declarations)",
+     "    QMenu *finderTitleMenu() const;\n",
+     "    QMenu *finderTitleMenu() const;\n"
+     "    // MacZite: the app's own first menu when it is titled with the app's name.\n"
+     "    QMenu *applicationMenu() const;\n"
+     "    int appMenuOffset() const;\n"),
+    ("offline/plasmoids/org.kde.mac.tahoe.liquid.globalmenu/appmenumodel.cpp", "app menu under the app name (row count)",
+     "    return m_menu->actions().count() + (m_enableMenuSearch && m_searchAction && !m_menu->isEmpty() ? 1 : 0);",
+     "    return m_menu->actions().count() - appMenuOffset() + (m_enableMenuSearch && m_searchAction && !m_menu->isEmpty() ? 1 : 0);"),
+    ("offline/plasmoids/org.kde.mac.tahoe.liquid.globalmenu/appmenumodel.cpp", "app menu under the app name (changed rows)",
+     "    const int row = m_menu->actions().indexOf(qobject_cast<QAction *>(sender()));\n    if (row >= 0)",
+     "    const int row = m_menu->actions().indexOf(qobject_cast<QAction *>(sender())) - appMenuOffset();\n    if (row >= 0)"),
+    ("offline/plasmoids/org.kde.mac.tahoe.liquid.globalmenu/appmenumodel.cpp", "app menu under the app name (data)",
+     "    const auto actions = m_menu->actions();\n    const int row = index.row();\n    if (row == actions.count() && m_enableMenuSearch && m_searchAction) {",
+     "    const auto actions = m_menu->actions();\n    const int offset = appMenuOffset();\n    const int row = index.row() + offset;\n    if (row == actions.count() && m_enableMenuSearch && m_searchAction) {"),
+    ("offline/plasmoids/org.kde.mac.tahoe.liquid.globalmenu/appmenumodel.cpp", "app menu under the app name (activation)",
+     "                Q_EMIT requestActivateIndex(it - actions.begin());",
+     "                const int row = int(it - actions.begin()) - appMenuOffset();\n                if (row >= 0) Q_EMIT requestActivateIndex(row);"),
+    ("offline/plasmoids/org.kde.mac.tahoe.liquid.globalmenu/appmenumodel.cpp", "app menu under the app name (helpers)",
+     "bool AppMenuModel::enableGenericMenu() const { return m_enableGenericMenu; }",
+     "int AppMenuModel::appMenuOffset() const\n"
+     "{\n"
+     "    if (!m_menuAvailable || !m_menu || !m_tasksModel->activeTask().isValid()) return 0;\n"
+     "    const auto actions = m_menu->actions();\n"
+     "    if (actions.isEmpty() || !actions.first()->menu()) return 0;\n"
+     "    QString title = actions.first()->text();\n"
+     "    title.remove(QLatin1Char('&'));\n"
+     "    return title.compare(activeAppName(), Qt::CaseInsensitive) == 0 ? 1 : 0;\n"
+     "}\n\n"
+     "QMenu *AppMenuModel::applicationMenu() const\n"
+     "{\n"
+     "    return appMenuOffset() ? m_menu->actions().first()->menu() : nullptr;\n"
+     "}\n\n"
+     "bool AppMenuModel::enableGenericMenu() const { return m_enableGenericMenu; }"),
+    ("offline/plasmoids/org.kde.mac.tahoe.liquid.globalmenu/appmenuapplet.cpp", "app menu under the app name (name menu)",
+     "    auto* closeAction = m_windowMenu->addAction(i18n(\"Close %1\",",
+     "    if (auto *application = appModel->applicationMenu()) {\n"
+     "        bool added = false;\n"
+     "        for (QAction *action : application->actions()) {\n"
+     "            QString text = action->text();\n"
+     "            text.remove(QLatin1Char('&'));\n"
+     "            if (text.startsWith(i18n(\"About\"))) continue; // ours above\n"
+     "            if (!added) { m_windowMenu->addSeparator(); added = true; }\n"
+     "            m_windowMenu->addAction(action);\n"
+     "        }\n"
+     "        if (added) m_windowMenu->addSeparator();\n"
+     "    }\n"
+     "    auto* closeAction = m_windowMenu->addAction(i18n(\"Close %1\","),
 ]
 
 

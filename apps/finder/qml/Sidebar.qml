@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The floating glass sidebar: traffic lights, then Favorites and Locations.
+import QtQuick
+import QtQuick.Controls as QQC2
+import org.kde.kirigami as Kirigami
+
+Item {
+    id: sidebar
+    property url currentUrl
+    signal placeClicked(url url)
+    // Finder Settings > Sidebar: which kinds of entries show. Defaults follow
+    // macOS, except Home and media folders, which Linux users rely on.
+    readonly property var defaults: ({ harddisks: false })
+    function shown(category) {
+        if (category === "system") return false;
+        return category === "other" || host.setting("Sidebar_" + category, sidebar.defaults[category] ?? true);
+    }
+    function refresh() {
+        entries = places.sidebar().filter(e => shown(e.category) && (!e.tag || host.setting("TagShown_" + e.tag, true)));
+    }
+    property var entries: []
+    Component.onCompleted: refresh()
+    Connections { target: places; function onSidebarChanged() { sidebar.refresh(); } }
+    Connections { target: host; function onSettingsChanged() { sidebar.refresh(); } }
+
+    // ---- Traffic lights -------------------------------------------------------
+    Row {
+        id: lights
+        x: 18; y: 18
+        spacing: 8
+        HoverHandler { id: lightsHover }
+        Repeater {
+            model: [
+                { color: "#ff5f57", glyph: "×", action: () => window.close() },
+                { color: "#febc2e", glyph: "−", action: () => window.showMinimized() },
+                { color: "#28c840", glyph: "+", action: () => window.visibility === Window.Maximized ? window.showNormal() : window.showMaximized() },
+            ]
+            delegate: Rectangle {
+                required property var modelData
+                width: 13; height: 13; radius: 6.5
+                color: window.active || lightsHover.hovered ? modelData.color : Qt.rgba(1, 1, 1, 0.18)
+                Text {
+                    anchors.centerIn: parent
+                    visible: lightsHover.hovered
+                    text: parent.modelData.glyph
+                    color: Qt.rgba(0, 0, 0, 0.6)
+                    font.pixelSize: 11
+                    font.bold: true
+                }
+                TapHandler { onTapped: parent.modelData.action() }
+            }
+        }
+    }
+
+    // ---- Places -----------------------------------------------------------------
+    ListView {
+        id: list
+        anchors.fill: parent
+        anchors.topMargin: 48
+        anchors.leftMargin: 10
+        anchors.rightMargin: 10
+        clip: true
+        model: entries
+        boundsBehavior: Flickable.StopAtBounds
+        delegate: Item {
+            id: place
+            required property var modelData
+            required property int index
+            // A section heading above the first entry of each section.
+            readonly property bool firstInSection: index === 0 || sidebar.entries[index - 1].section !== modelData.section
+            readonly property string name: modelData.name
+            readonly property url url: modelData.url
+            readonly property string iconName: modelData.iconName
+            readonly property bool ejectable: modelData.ejectable
+            readonly property int placeRow: modelData.row
+            readonly property bool current: String(url) === String(sidebar.currentUrl)
+            width: list.width
+            height: 28 + (firstInSection ? 30 : 0)
+            Text {
+                visible: place.firstInSection
+                x: 8
+                y: place.index === 0 ? 8 : 12
+                text: place.modelData.section
+                color: Qt.rgba(1, 1, 1, 0.42)
+                font.pixelSize: 11
+                font.weight: Font.DemiBold
+            }
+            Item {
+                id: rowBox
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 28
+                HoverHandler { id: rowHover }
+                TapHandler { onTapped: sidebar.placeClicked(place.url) }
+                FolderDrop { id: placeDrop; anchors.fill: parent; target: place.url }
+            }
+            Rectangle {
+                anchors.fill: rowBox
+                radius: 8
+                color: placeDrop.containsDrag ? Qt.rgba(1, 1, 1, 0.2)
+                    : place.current ? Qt.rgba(1, 1, 1, 0.12) : (rowHover.hovered ? Qt.rgba(1, 1, 1, 0.05) : "transparent")
+            }
+            TagDots {
+                visible: !!place.modelData.tag
+                x: 11
+                anchors.verticalCenter: rowBox.verticalCenter
+                tags: place.modelData.tag ? [place.modelData.tag] : []
+                size: 11
+            }
+            Kirigami.Icon {
+                id: placeIcon
+                visible: !place.modelData.tag
+                x: 8
+                anchors.verticalCenter: rowBox.verticalCenter
+                width: 16; height: 16
+                // Finder's sidebar symbols are accent-tinted outlines.
+                source: (place.iconName || "folder") + "-symbolic"
+                fallback: place.iconName || "folder"
+                isMask: true
+                color: Kirigami.Theme.highlightColor
+            }
+            Text {
+                anchors.left: placeIcon.right
+                anchors.leftMargin: 8
+                anchors.right: ejectButton.visible ? ejectButton.left : parent.right
+                anchors.rightMargin: 6
+                anchors.verticalCenter: rowBox.verticalCenter
+                text: place.name
+                elide: Text.ElideRight
+                color: "white"
+                font.pixelSize: 13
+            }
+            Kirigami.Icon {
+                id: ejectButton
+                visible: place.ejectable
+                anchors.right: parent.right
+                anchors.rightMargin: 8
+                anchors.verticalCenter: rowBox.verticalCenter
+                width: 14; height: 14
+                source: "media-eject-symbolic"
+                isMask: true
+                color: Qt.rgba(1, 1, 1, 0.55)
+                TapHandler { onTapped: places.eject(place.placeRow) }
+            }
+        }
+    }
+}
