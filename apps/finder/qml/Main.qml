@@ -3,6 +3,7 @@
 // own traffic lights inside a floating glass sidebar, a capsule toolbar,
 // the folder's contents, and a path bar and status bar at the bottom.
 import QtQuick
+import QtQuick.Shapes as Shapes
 import QtQuick.Controls as QQC2
 import QtQuick.Window
 import QtCore
@@ -139,21 +140,40 @@ QQC2.ApplicationWindow {
         surfaces: [{ x: 8, y: 8, width: window.sidebarWidth, height: window.height - 16, radius: 16 }]
     }
 
-    // The window: an opaque body with rounded corners; the sidebar floats in it.
-    Rectangle {
+    // The window: an opaque body with rounded corners, with the sidebar's
+    // shape cut out so the glass behind it shows through (as on macOS).
+    function roundedRect(x, y, w, h, r) {
+        return `M ${x + r} ${y} H ${x + w - r} A ${r} ${r} 0 0 1 ${x + w} ${y + r} V ${y + h - r}`
+             + ` A ${r} ${r} 0 0 1 ${x + w - r} ${y + h} H ${x + r} A ${r} ${r} 0 0 1 ${x} ${y + h - r}`
+             + ` V ${y + r} A ${r} ${r} 0 0 1 ${x + r} ${y} Z`;
+    }
+    Shapes.Shape {
         id: body
         anchors.fill: parent
+        preferredRendererType: Shapes.Shape.CurveRenderer
+        Shapes.ShapePath {
+            fillColor: Ink.window
+            strokeColor: "transparent"
+            fillRule: Shapes.ShapePath.OddEvenFill
+            PathSvg {
+                path: window.roundedRect(0, 0, window.width, window.height, window.radius)
+                    + " " + window.roundedRect(8, 8, window.sidebarWidth, window.height - 16, 16)
+            }
+        }
+    }
+    Rectangle {
+        anchors.fill: parent
         radius: window.radius
-        color: Ink.window
+        color: "transparent"
         border.color: Ink.wash(0.1)
     }
     Rectangle {
-        // The sidebar's glass shows through: cut it out of the body's colour.
+        // A light tint on the sidebar's glass, so the colours behind show through.
         x: 8; y: 8
         width: window.sidebarWidth
         height: window.height - 16
         radius: 16
-        color: Ink.tint(0.55)
+        color: Ink.tint(0.32)
         border.color: Ink.wash(0.08)
     }
 

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <!-- MangoOS: Linux penguin glyph for System Settings (original artwork). -->
+  <!-- Body with the belly and eyes cut out. -->
+  <path fill="#ffffff" fill-rule="evenodd" d="
+    M8 1.9a5 6.6 0 1 0 0.001 0z
+    M8 6.3a3.1 4.05 0 1 0 0.001 0z
+    M6.6 4.2a0.8 0.8 0 1 0 0.001 0z
+    M9.4 4.2a0.8 0.8 0 1 0 0.001 0z"/>
+  <!-- Beak. -->
+  <path fill="#ffffff" d="M6.75 6.25h2.5L8 7.75z"/>
+  <!-- Flippers and feet. -->
+  <ellipse fill="#ffffff" cx="2.9" cy="10.2" rx="0.95" ry="2.5" transform="rotate(18 2.9 10.2)"/>
+  <ellipse fill="#ffffff" cx="13.1" cy="10.2" rx="0.95" ry="2.5" transform="rotate(-18 13.1 10.2)"/>
+  <ellipse fill="#ffffff" cx="5.7" cy="15" rx="1.9" ry="0.75"/>
+  <ellipse fill="#ffffff" cx="10.3" cy="15" rx="1.9" ry="0.75"/>
+</svg>

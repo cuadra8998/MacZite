@@ -13,6 +13,18 @@ import sys
 TRASH = "offline/plasmoids/org.kde.mac-tahoe-liquid-kde.trashcan/contents/ui/main.qml"
 
 PATCHES = [
+    # The menu bar's Wi-Fi icon showed full bars at any signal: Tahoe maps
+    # every network-wireless-* name to one glyph. Keep Plasma's signal
+    # (the number in the name) as macOS's three levels.
+    ("offline/plasmoids/org.kde.mac-tahoe-liquid-kde.controlcenter/contents/ui/ControlStyle.js", "Wi-Fi signal bars",
+     '    if (/^network-wireless/.test(name)) name = /off|disabled|unavailable/.test(name) ? "network-wireless-offline" : "network-wireless";\n',
+     '    if (/^network-wireless/.test(name)) {\n'
+     '        // MangoOS: the signal as macOS\'s three levels (dimmed arcs below full).\n'
+     '        const signal = /(\\d+)/.exec(name);\n'
+     '        if (!/off|disabled|unavailable/.test(name) && signal && Number(signal[1]) < 67)\n'
+     '            return Qt.resolvedUrl("symbols/mttkde-control-wifi-" + (Number(signal[1]) < 34 ? 1 : 2) + ".svg");\n'
+     '        name = /off|disabled|unavailable/.test(name) ? "network-wireless-offline" : "network-wireless";\n'
+     '    }\n'),
     # One Settings app: the theme's "Acrylic Glass" paintbrush in the menu
     # bar opens its own glass editor, which MangoOS System Settings already
     # reaches (Appearance > More > Window Style). Don't add it to the menu

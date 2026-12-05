@@ -6,6 +6,7 @@
 // this app), KDE settings pages embedded in place, or classic KDE pages
 // opened in their own window.
 import QtQuick
+import QtQuick.Shapes as Shapes
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import QtQuick.Window
@@ -60,6 +61,8 @@ Kirigami.AbstractApplicationWindow {
         { id: "trackpad", title: i18n("Trackpad"), icon: "input-touchpad-symbolic", color: "#8e8e93", kind: "page", target: "TrackpadPage.qml", fallback: "kcm_touchpad" },
         { id: "printers", title: i18n("Printers & Scanners"), icon: "printer-symbolic", color: "#8e8e93", kind: "kcm", target: "kcm_printer_manager" },
         { id: "gamecontrollers", title: i18n("Game Controllers"), icon: "input-gamepad-symbolic", color: "#8e8e93", kind: "kcm", target: "kcm_gamecontroller" },
+        { header: true, title: "" },
+        { id: "linux", title: i18n("Linux"), icon: Qt.resolvedUrl("../images/linux-penguin.svg"), color: "#1c1c1e", kind: "page", target: "LinuxPage.qml" },
     ]
 
     // "Sidebar icon size" (Appearance): small, medium or large; Finder too.
@@ -204,11 +207,30 @@ Kirigami.AbstractApplicationWindow {
         maskWindow: false
         surfaces: [{ x: 8, y: 8, width: window.sidebarWidth, height: window.height - 16, radius: 18 }]
     }
-    // The body: opaque, rounded; the sidebar floats in it.
+    // The body: opaque and rounded, with the sidebar's shape cut out so the
+    // glass behind it shows through (as macOS's floating sidebar does).
+    function roundedRect(x, y, w, h, r) {
+        return `M ${x + r} ${y} H ${x + w - r} A ${r} ${r} 0 0 1 ${x + w} ${y + r} V ${y + h - r}`
+             + ` A ${r} ${r} 0 0 1 ${x + w - r} ${y + h} H ${x + r} A ${r} ${r} 0 0 1 ${x} ${y + h - r}`
+             + ` V ${y + r} A ${r} ${r} 0 0 1 ${x + r} ${y} Z`;
+    }
+    Shapes.Shape {
+        anchors.fill: parent
+        preferredRendererType: Shapes.Shape.CurveRenderer
+        Shapes.ShapePath {
+            fillColor: Kirigami.Theme.backgroundColor
+            strokeColor: "transparent"
+            fillRule: Shapes.ShapePath.OddEvenFill
+            PathSvg {
+                path: window.roundedRect(0, 0, window.width, window.height, window.radius)
+                    + " " + window.roundedRect(8, 8, window.sidebarWidth, window.height - 16, 18)
+            }
+        }
+    }
     Rectangle {
         anchors.fill: parent
         radius: window.radius
-        color: Kirigami.Theme.backgroundColor
+        color: "transparent"
         border.color: window.dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.12)
     }
     Rectangle {
@@ -217,7 +239,8 @@ Kirigami.AbstractApplicationWindow {
         width: window.sidebarWidth
         height: window.height - 16
         radius: 18
-        color: window.dark ? Qt.rgba(0.17, 0.17, 0.18, 0.55) : Qt.rgba(1, 1, 1, 0.55)
+        // A light tint on the glass, so the wallpaper's colour shows through.
+        color: window.dark ? Qt.rgba(0.12, 0.12, 0.13, 0.32) : Qt.rgba(1, 1, 1, 0.32)
         border.color: window.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.06)
         // Drag the window by the sidebar's empty top.
         DragHandler { target: null; onActiveChanged: if (active) window.startSystemMove() }

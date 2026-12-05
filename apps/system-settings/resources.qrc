@@ -30,6 +30,7 @@
     <file>qml/NetworkServicePage.qml</file>
     <file>qml/FirewallPage.qml</file>
     <file>qml/VpnPage.qml</file>
+    <file>qml/LinuxPage.qml</file>
     <file>qml/SharingPage.qml</file>
     <file>qml/StartupDiskPage.qml</file>
     <file>qml/MissingPage.qml</file>
@@ -42,5 +43,6 @@
     <file>images/about-laptop.svg</file>
     <file>images/about-computer.svg</file>
     <file>images/focus-moon.svg</file>
+    <file>images/linux-penguin.svg</file>
   </qresource>
 </RCC>
