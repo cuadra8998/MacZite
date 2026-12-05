@@ -37,7 +37,30 @@ SettingsPage {
             }
         });
     }
-    Component.onCompleted: read()
+    // Verbose mode: start without the boot screen, showing Linux's startup
+    // messages (the rhgb and quiet kernel options removed).
+    property bool verbose: false
+    property bool verbosePending: false
+    property bool verboseBusy: false
+    function readVerbose() {
+        host.runAsync("rpm-ostree", ["kargs"], (code, out) => {
+            const args = out.trim().split(/\s+/);
+            page.verbose = !(args.includes("rhgb") && args.includes("quiet"));
+        });
+    }
+    function setVerbose(on) {
+        page.verboseBusy = true;
+        // Asks for the administrator password; takes effect at the next restart.
+        const args = on ? ["kargs", "--delete-if-present=rhgb", "--delete-if-present=quiet"]
+                        : ["kargs", "--append-if-missing=rhgb", "--append-if-missing=quiet"];
+        host.runAsync("rpm-ostree", args, code => {
+            page.verboseBusy = false;
+            if (code === 0) page.verbosePending = true;
+            page.readVerbose();
+            page.read();
+        }, 0);
+    }
+    Component.onCompleted: { read(); readVerbose(); }
 
     SettingsGroup {
         Layout.topMargin: 10
@@ -83,6 +106,22 @@ SettingsPage {
                     if (code === 0) page.changed = true;
                     page.read();
                 }, 0);
+            }
+        }
+    }
+
+    SettingsGroup {
+        Layout.topMargin: 14
+        title: i18n("Startup")
+        footer: page.verbosePending ? i18n("Takes effect the next time you restart.") : ""
+        SettingsRow {
+            label: i18n("Show startup details (verbose mode)")
+            description: i18n("Show Linux's startup messages instead of the MangoOS boot screen. Useful when something goes wrong while starting up.")
+            separator: false
+            QQC2.Switch {
+                enabled: !page.verboseBusy
+                checked: page.verbose
+                onToggled: { const want = checked; checked = Qt.binding(() => page.verbose); page.setVerbose(want); }
             }
         }
     }

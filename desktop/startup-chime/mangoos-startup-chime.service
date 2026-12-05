@@ -1,0 +1,18 @@
+# MangoOS: the startup chime, as on a Mac. Plays early in boot, straight
+# to the sound card (nobody is logged in yet, so no PipeWire), following
+# the volume and mute state saved at the last shutdown. Turned on and off
+# in System Settings > Sound > Play sound on startup.
+[Unit]
+Description=MangoOS startup chime
+DefaultDependencies=no
+After=alsa-restore.service alsa-state.service sound.target
+Wants=sound.target
+ConditionKernelCommandLine=!mangoos.nochime
+
+[Service]
+Type=exec
+ExecStart=/usr/libexec/mangoos-startup-chime
+TimeoutStartSec=15
+
+[Install]
+WantedBy=basic.target

@@ -1,0 +1,162 @@
+# MangoOS boot screen (Plymouth script).
+#
+# Black, with MangoOS's logo (a cat asleep, hugging a mango) in the middle
+# and, as on macOS Tahoe, a thin progress bar near the bottom. The logo
+# fades in, then breathes: a slow, gentle rise and fall. Shutdown and
+# reboot show the logo without the bar. Messages, and the disk-password
+# prompt, work as in Tahoe's theme this replaces.
+#
+# One sprite at the screen's centre: Plymouth mirrors it to every display.
+
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+mode = Plymouth.GetMode();
+show_progress = (mode == "boot");
+
+# ── logo: 22% of the smaller side ─────────────────────────────────────────
+if (screen_w < screen_h)
+  logo_size = Math.Int(screen_w * 0.22);
+else
+  logo_size = Math.Int(screen_h * 0.22);
+centre_x = Window.GetX() + screen_w / 2;
+centre_y = Window.GetY() + screen_h / 2;
+
+# Breathing: frames pre-scaled once (scaling every frame would stutter).
+logo_source = Image("logo.png");
+frame_count = 24;
+breath = [];
+for (i = 0; i < frame_count; i++)
+{
+  # 0 .. 1 .. 0 over the cycle, eased (cosine).
+  phase = (1 - Math.Cos(i / frame_count * 2 * Math.Pi)) / 2;
+  s = Math.Int(logo_size * (1 + 0.035 * phase));
+  breath[i] = logo_source.Scale(s, s);
+}
+logo = Sprite(breath[0]);
+fun place_logo(image)
+{
+  logo.SetImage(image);
+  logo.SetX(centre_x - image.GetWidth() / 2);
+  # Grows upward from its base, like a breath.
+  logo.SetY(centre_y + logo_size / 2 - image.GetHeight());
+}
+place_logo(breath[0]);
+logo.SetOpacity(0);
+
+# ── progress bar near the bottom, in the middle ──────────────────────────
+bar_w = Math.Int(screen_w * 0.12);
+bar_h = Math.Int(screen_h * 0.005);
+if (bar_h < 4)
+  bar_h = 4;
+bar_x = Window.GetX() + screen_w / 2 - bar_w / 2;
+bar_y = Window.GetY() + Math.Int(screen_h * 0.86);
+track = Sprite(Image("progress_track.png").Scale(bar_w, bar_h));
+track.SetX(bar_x);
+track.SetY(bar_y);
+track.SetOpacity(0);
+fill_source = Image("progress_fill.png");
+fill = Sprite();
+fill.SetX(bar_x);
+fill.SetY(bar_y);
+
+# ── animation (about 50 refreshes a second) ──────────────────────────────
+ticks = 0;
+target_progress = 0;
+shown_progress = 0;
+fun refresh()
+{
+  ticks++;
+  # Fade in over the first ~0.7 s.
+  opacity = ticks / 35;
+  if (opacity > 1)
+    opacity = 1;
+  logo.SetOpacity(opacity);
+  if (show_progress)
+    track.SetOpacity(opacity);
+  # One breath every ~4 s.
+  place_logo(breath[Math.Int(ticks / 8) % frame_count]);
+  # The bar glides towards the real progress instead of jumping.
+  if (show_progress && shown_progress < target_progress)
+  {
+    shown_progress = shown_progress + (target_progress - shown_progress) * 0.08 + 0.0005;
+    if (shown_progress > target_progress)
+      shown_progress = target_progress;
+    w = Math.Int(bar_w * shown_progress);
+    if (w > 0)
+      fill.SetImage(fill_source.Scale(w, bar_h));
+    fill.SetOpacity(opacity);
+  }
+}
+Plymouth.SetRefreshFunction(refresh);
+
+fun on_boot_progress(duration, progress)
+{
+  if (progress < 0)
+    progress = 0;
+  if (progress > 1)
+    progress = 1;
+  if (progress > target_progress)
+    target_progress = progress;
+}
+if (show_progress)
+  Plymouth.SetBootProgressFunction(on_boot_progress);
+
+fun on_quit()
+{
+  logo.SetOpacity(1);
+}
+Plymouth.SetQuitFunction(on_quit);
+
+# ── messages from the boot (fsck, recovery hints), top-left ──────────────
+message_y = 10;
+message_sprites = [];
+message_count = 0;
+fun on_show_message(text)
+{
+  rendered = Image.Text(text, 1, 1, 1);
+  sprite = Sprite(rendered);
+  sprite.SetPosition(10, message_y, 10000);
+  sprite.text = text;
+  message_sprites[message_count] = sprite;
+  message_count++;
+  message_y += rendered.GetHeight();
+}
+Plymouth.SetDisplayMessageFunction(on_show_message);
+fun on_hide_message(text)
+{
+  for (i = 0; i < message_count; i++)
+  {
+    if (message_sprites[i].text == text)
+      message_sprites[i] = NULL;
+  }
+}
+Plymouth.SetHideMessageFunction(on_hide_message);
+
+# ── disk password (LUKS): the prompt and a mark per typed character ──────
+pw_sprite = NULL;
+fun on_password(prompt, bullets)
+{
+  if (!prompt)
+    prompt = "Password:";
+  mask = "";
+  for (i = 0; i < bullets; i++)
+    mask = mask + "*";
+  img = Image.Text(prompt + "  " + mask, 1, 1, 1);
+  if (pw_sprite == NULL)
+    pw_sprite = Sprite(img);
+  pw_sprite.SetImage(img);
+  pw_sprite.SetOpacity(1);
+  pw_sprite.SetX(Window.GetX() + screen_w / 2 - img.GetWidth() / 2);
+  pw_sprite.SetY(centre_y + logo_size / 2 + Math.Int(screen_h * 0.08));
+  pw_sprite.SetZ(10000);
+}
+Plymouth.SetDisplayPasswordFunction(on_password);
+fun on_normal()
+{
+  if (pw_sprite)
+    pw_sprite.SetOpacity(0);
+}
+Plymouth.SetDisplayNormalFunction(on_normal);

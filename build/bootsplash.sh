@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tahoe boot splash (Apple logo + progress bar) for MangoOS.
+# MangoOS boot splash: the cat hugging a mango (breathing), progress bar at
+# the bottom (desktop/plymouth/MangoOS).
 #
 # On Bazzite the initramfs ships inside the image, so the Tahoe installer
 # cannot activate its Plymouth theme on the running system. Do it here:
@@ -7,12 +8,13 @@
 set -euo pipefail
 
 SRC="$1"
-THEME=MacTahoeLiquidKde
+THEME=MangoOS
+OURS=/usr/share/mangoos/plymouth/MangoOS
 THEMES=/usr/share/plymouth/themes
 
 echo "==> Installing the ${THEME} boot splash"
 install -d "$THEMES/$THEME"
-cp -a "$SRC/src/offline/plymouth/$THEME/." "$THEMES/$THEME/"
+cp -a "$OURS/." "$THEMES/$THEME/"
 chmod -R a+rX "$THEMES/$THEME"
 
 # Default for any system that has not customised /etc/plymouth/plymouthd.conf.

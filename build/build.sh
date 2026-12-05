@@ -59,6 +59,13 @@ test -f /usr/share/plasma/plasmoids/org.mangoos.spotlight/contents/ui/PanelButto
 echo "==> MangoOS lock screen (macOS layout: clock at the top, user below)"
 python3 "$HERE/lockscreen-patch.py"
 
+echo "==> MangoOS startup chime (on by default; System Settings > Sound)"
+install -Dm644 /usr/share/mangoos/startup-chime/mangoos-startup-chime.service /usr/lib/systemd/system/mangoos-startup-chime.service
+install -Dm755 /usr/share/mangoos/startup-chime/mangoos-startup-chime /usr/libexec/mangoos-startup-chime
+install -Dm644 /usr/share/mangoos/startup-chime/startup-chime.wav /usr/share/mangoos/sounds/startup-chime.wav
+systemctl enable mangoos-startup-chime.service
+test -L /etc/systemd/system/basic.target.wants/mangoos-startup-chime.service
+
 echo "==> MangoOS login screen (the lock screen's look at boot)"
 python3 "$HERE/login-greeter.py"
 mkdir -p /usr/lib/systemd/user/plasma-login.service.d

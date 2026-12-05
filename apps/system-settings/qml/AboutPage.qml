@@ -109,7 +109,30 @@ Kirigami.ScrollablePage {
             text: page.info.os_label || "MangoOS"
         }
         Group {
-            Row { label: page.info.os_label || "MangoOS"; value: page.info.os_version || ""; last: true }
+            // MangoOS's logo in a circle beside its name and version, as macOS shows its own.
+            Item {
+                Layout.fillWidth: true
+                implicitHeight: 56
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    spacing: 12
+                    Rectangle {
+                        implicitWidth: 38; implicitHeight: 38; radius: 19
+                        color: "#1c1c1e"
+                        border.color: Qt.rgba(1, 1, 1, 0.12)
+                        Image {
+                            anchors.centerIn: parent
+                            width: 30; height: 30
+                            sourceSize: Qt.size(90, 90)
+                            source: Qt.resolvedUrl("../images/mangoos-logo.svg")
+                        }
+                    }
+                    QQC2.Label { text: page.info.os_label || "MangoOS"; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                    QQC2.Label { text: page.info.os_version || ""; opacity: 0.7 }
+                }
+            }
         }
 
         RowLayout {

@@ -314,17 +314,40 @@ Window {
                         [translations.i18n("Serial number"), aboutWindow.serialDisplay],
                         [aboutWindow.osLabel, aboutWindow.osDisplay],
                     ]
-                    delegate: Caption {
+                    delegate: Item {
+                        id: labelCell
                         required property var modelData
-                        text: modelData[0]
-                        color: aboutWindow.primaryTextColor
-                        font.weight: Font.Medium
-                        horizontalAlignment: Text.AlignRight
+                        required property int index
+                        // The OS row: MangoOS's logo in a circle beside its name, as macOS does.
+                        readonly property bool osRow: index === 5
                         Layout.preferredWidth: details.labelWidth
+                        Layout.preferredHeight: Math.max(labelText.implicitHeight, osRow ? 16 : 0)
                         Layout.alignment: Qt.AlignTop
                         Layout.row: index
                         Layout.column: 0
-                        required property int index
+                        Caption {
+                            id: labelText
+                            anchors.right: parent.right
+                            anchors.verticalCenter: labelCell.osRow ? parent.verticalCenter : undefined
+                            text: labelCell.modelData[0]
+                            color: aboutWindow.primaryTextColor
+                            font.weight: Font.Medium
+                            horizontalAlignment: Text.AlignRight
+                        }
+                        Rectangle {
+                            visible: labelCell.osRow
+                            anchors.right: labelText.left
+                            anchors.rightMargin: 5
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 16; height: 16; radius: 8
+                            color: "#1c1c1e"
+                            Image {
+                                anchors.centerIn: parent
+                                width: 13; height: 13
+                                sourceSize: Qt.size(26, 26)
+                                source: Qt.resolvedUrl("menu-icons/mangoos-logo.svg")
+                            }
+                        }
                     }
                 }
                 Repeater {

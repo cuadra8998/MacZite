@@ -13,6 +13,11 @@ import sys
 TRASH = "offline/plasmoids/org.kde.mac-tahoe-liquid-kde.trashcan/contents/ui/main.qml"
 
 PATCHES = [
+    # The menu bar's logo is a mango (tahoe-overrides/.../menu-icons/apple.svg,
+    # original artwork): record that instead of the Apple logo it replaces.
+    ("offline/plasmoids/org.kde.mac.tahoe.liquid.globalmenu/qml/menu-icons/sources.json", "mango logo provenance",
+     '      "source": "src/offline/icons/MacTahoeLiquidKde-Icons.tar.zst:MacTahoeLiquidKde-Icons/status/symbolic/start-here-symbolic.svg",\n      "sha256": "4f8291bde3e9285f5cba94532396e3b13cc64e9f5420086a8995031729cddf62"\n',
+     '      "source": "MangoOS original artwork (mango logo)",\n      "license": "GPL-3.0-or-later",\n      "sha256": "4f0c8e873ca67af4ffbca741350197ba38ee7b8fc241a3c2cfcc4b86c1045df2"\n'),
     # The menu bar's Wi-Fi icon showed full bars at any signal: Tahoe maps
     # every network-wireless-* name to one glyph. Keep Plasma's signal
     # (the number in the name) as macOS's three levels.

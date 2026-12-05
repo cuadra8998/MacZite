@@ -55,8 +55,8 @@ SettingsPage {
     property bool startupSound: false
     function readEffects() {
         page.theme = host.readConfig("kdeglobals", "Sounds", "Theme", "ocean");
-        // Its group is literally "Event/startkde" (not nested), so ask KDE's tool.
-        page.startupSound = host.runText("kreadconfig6", ["--file", "plasma_workspace.notifyrc", "--group", "Event/startkde", "--key", "Action"]) === "Sound";
+        // The startup chime is a system service (it plays before anyone logs in).
+        host.runAsync("systemctl", ["is-enabled", "mangoos-startup-chime.service"], (code, out) => page.startupSound = out.trim() === "enabled");
         host.runAsync("sh", ["-c", "for d in \"$HOME/.local/share/sounds\"/* /usr/share/sounds/*; do [ -f \"$d/index.theme\" ] && printf '%s\\t%s\\n' \"$(basename \"$d\")\" \"$(sed -n 's/^Name=//p' \"$d/index.theme\" | head -1)\"; done"],
             (code, out) => {
                 const seen = {};
@@ -74,9 +74,16 @@ SettingsPage {
         host.launch("kwriteconfig6", ["--notify", "--file", "kdeglobals", "--group", "Sounds", "--key", "Theme", themeId]);
         preview(themeId);
     }
+    // "Play sound on startup": MangoOS's chime at power-on, as on a Mac (the
+    // mangoos-startup-chime service); turning it on or off asks for the
+    // administrator's password. Plasma's own login sound stays off.
     function setStartupSound(on) {
-        page.startupSound = on;
-        host.launch("kwriteconfig6", ["--file", "plasma_workspace.notifyrc", "--group", "Event/startkde", "--key", "Action", on ? "Sound" : ""]);
+        host.runAsync("pkexec", ["systemctl", on ? "enable" : "disable", "mangoos-startup-chime.service"], () =>
+            host.runAsync("systemctl", ["is-enabled", "mangoos-startup-chime.service"], (code, out) => page.startupSound = out.trim() === "enabled"));
+    }
+    function playStartupChime() {
+        // The image installs it system-wide; a copy in the home folder wins.
+        host.launch("sh", ["-c", "for f in \"$HOME/.local/share/mangoos/sounds/startup-chime.wav\" /usr/share/mangoos/sounds/startup-chime.wav; do [ -f \"$f\" ] && exec paplay \"$f\"; done"]);
     }
     // "Play user interface sound effects": KDE's sound effects on or off.
     property bool uiSounds: true
@@ -155,7 +162,22 @@ SettingsPage {
         }
         SettingsRow {
             label: i18n("Play sound on startup")
-            QQC2.Switch { checked: page.startupSound; onToggled: page.setStartupSound(checked) }
+            description: i18n("The chime when the computer starts up")
+            RowLayout {
+                spacing: 8
+                QQC2.ToolButton {
+                    icon.name: "media-playback-start-symbolic"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: i18n("Play")
+                    QQC2.ToolTip.text: i18n("Play the startup chime")
+                    QQC2.ToolTip.visible: hovered
+                    onClicked: page.playStartupChime()
+                }
+                QQC2.Switch {
+                    checked: page.startupSound
+                    onToggled: { const want = checked; checked = Qt.binding(() => page.startupSound); page.setStartupSound(want); }
+                }
+            }
         }
         SettingsRow {
             label: i18n("Play user interface sound effects")
