@@ -50,9 +50,20 @@ for widget in /usr/share/mangoos/plasmoids/*/; do
     cp -r "$widget" /usr/share/plasma/plasmoids/
 done
 test -f /usr/share/plasma/plasmoids/org.mangoos.spotlight/metadata.json
+# Spotlight's menu-bar button is Tahoe's PanelButton: give it its own copy
+# (Control Center may be installed elsewhere, per user).
+CC_UI="$SRC/src/offline/plasmoids/org.kde.mac-tahoe-liquid-kde.controlcenter/contents/ui"
+cp "$CC_UI/PanelButton.qml" "$CC_UI/PanelCapsule.qml" "$CC_UI/ControlStyle.js" /usr/share/plasma/plasmoids/org.mangoos.spotlight/contents/ui/
+test -f /usr/share/plasma/plasmoids/org.mangoos.spotlight/contents/ui/PanelButton.qml
 
 echo "==> MangoOS lock screen (macOS layout: clock at the top, user below)"
 python3 "$HERE/lockscreen-patch.py"
+
+echo "==> MangoOS login screen (the lock screen's look at boot)"
+python3 "$HERE/login-greeter.py"
+mkdir -p /usr/lib/systemd/user/plasma-login.service.d
+cp /usr/share/mangoos/login/plasma-login-mangoos.conf /usr/lib/systemd/user/plasma-login.service.d/50-mangoos.conf
+test -f /usr/share/mangoos/login-qml/org/kde/breeze/components/MangoClock.qml
 
 echo "==> Naming the system MangoOS"
 bash "$HERE/branding.sh"

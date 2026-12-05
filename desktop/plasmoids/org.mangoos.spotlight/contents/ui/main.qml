@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // MangoOS: Spotlight magnifier for the menu bar. Opens Tahoe's floating
 // search (the same as Alt+Space). Uses Tahoe's PanelButton so it matches
-// the neighbouring menu bar icons.
+// the neighbouring menu bar icons: the image build (and add-spotlight.sh)
+// copies PanelButton.qml, PanelCapsule.qml and ControlStyle.js next to this file, so it
+// doesn't depend on where Control Center is installed.
 import QtQuick
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as P5Support
-import "../../../org.kde.mac-tahoe-liquid-kde.controlcenter/contents/ui" as Controls
 
 PlasmoidItem {
     id: root
@@ -29,7 +30,7 @@ PlasmoidItem {
 
     preferredRepresentation: fullRepresentation
     compactRepresentation: null
-    fullRepresentation: Controls.PanelButton {
+    fullRepresentation: PanelButton {
         wallpaperTint: Plasmoid.location === PlasmaCore.Types.TopEdge
         symbol: Qt.resolvedUrl("../icons/search.svg")
         label: i18n("Spotlight")

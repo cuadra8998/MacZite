@@ -14,6 +14,9 @@ if [[ ! -d /usr/share/plasma/plasmoids/org.mangoos.spotlight ]]; then
     mkdir -p "$(dirname "$DEST")"
     rm -rf "${DEST:?}"
     cp -r "$SRC" "$DEST"
+    # Its menu-bar button comes from Control Center (see main.qml).
+    CC_UI="${XDG_DATA_HOME:-$HOME/.local/share}/plasma/plasmoids/org.kde.mac-tahoe-liquid-kde.controlcenter/contents/ui"
+    cp "$CC_UI/PanelButton.qml" "$CC_UI/PanelCapsule.qml" "$CC_UI/ControlStyle.js" "$DEST/contents/ui/"
 fi
 
 # 1. Add the widget to the menu bar (the panel holding Control Center).
