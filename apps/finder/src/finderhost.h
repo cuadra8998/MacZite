@@ -79,6 +79,8 @@ public:
     // or "services" (Services). [{text, icon, id, submenu: [...]}]
     Q_INVOKABLE QVariantList fileActions(const QList<QUrl> &urls, const QString &source);
     Q_INVOKABLE void triggerFileAction(int id);
+    // KDE's Properties dialog (permissions, ownership, checksums...), as in Dolphin.
+    Q_INVOKABLE void showProperties(const QList<QUrl> &urls) const;
     // File > New Folder with Selection.
     Q_INVOKABLE void newFolderWith(const QUrl &dir, const QList<QUrl> &urls) const;
     // A folder of links to every file in your home with this tag (the file

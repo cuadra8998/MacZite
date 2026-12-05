@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <QPalette>
 #include <QJsonObject>
+#include <KPropertiesDialog>
 #include <KIO/Global>
 #include <KUrlMimeData>
 #include <QDrag>
@@ -591,6 +592,12 @@ void FinderHost::triggerFileAction(int id)
 {
     if (id >= 0 && id < m_fileActions.size() && m_fileActions.at(id))
         m_fileActions.at(id)->trigger();
+}
+
+void FinderHost::showProperties(const QList<QUrl> &urls) const
+{
+    if (!urls.isEmpty())
+        KPropertiesDialog::showDialog(urls, nullptr, false);
 }
 
 void FinderHost::newFolderWith(const QUrl &dir, const QList<QUrl> &urls) const

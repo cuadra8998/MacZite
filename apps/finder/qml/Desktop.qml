@@ -386,6 +386,7 @@ Window {
             readonly property var entry: desk.entryByKey[key] ?? ({})
             readonly property var spot: desk.spotByKey[key] ?? [0, 0]
             property bool ready: false
+            property bool dragging: false
             Component.onCompleted: {
                 const from = desk.originFor(key);
                 if (from) { x = from[0]; y = from[1]; }
@@ -401,8 +402,8 @@ Window {
             y: spot[1]
             width: desk.cellWidth
             height: desk.cellHeight
-            Behavior on x { enabled: slot.ready; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-            Behavior on y { enabled: slot.ready; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+            Behavior on x { enabled: slot.ready && !slot.dragging; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+            Behavior on y { enabled: slot.ready && !slot.dragging; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
 
             // The picture box (a pile of thumbnails for a stack).
             Item {
@@ -522,6 +523,7 @@ Window {
                     if (button === Qt.RightButton) {
                         if (!slot.selected) picks.only(slot.entry.row);
                         const p = slot.mapToItem(surface, at.x, at.y);
+                        desk.prepareItemMenu();
                         itemMenu.popup(p.x, p.y);
                         return;
                     }
@@ -530,17 +532,51 @@ Window {
                 }
                 onItemDoubleClicked: desk.openItem(slot.item)
             }
-            // Disks and stacks.
+            // Disks and stacks. Disks can be dragged around the desktop, as files can.
             MouseArea {
+                id: diskArea
                 anchors.fill: parent
                 enabled: slot.entry.kind !== "file"
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
-                onPressed: {
+                preventStealing: true
+                property point grab
+                property point origin
+                property bool moving: false
+                readonly property bool movable: slot.entry.kind === "volume" && !desk.useStacks && desk.sortBy === "none"
+                onPressed: mouse => {
                     picks.clear();
                     desk.volumeSelected = slot.entry.kind === "volume" ? desk.volumes.indexOf(slot.entry.volume) : -1;
                     surface.forceActiveFocus();
+                    grab = mapToItem(null, mouse.x, mouse.y);
+                    origin = Qt.point(slot.x, slot.y);
+                    moving = false;
+                }
+                onPositionChanged: mouse => {
+                    if (!movable || !(mouse.buttons & Qt.LeftButton)) return;
+                    const now = mapToItem(null, mouse.x, mouse.y);
+                    const dx = now.x - grab.x, dy = now.y - grab.y;
+                    if (!moving && Math.abs(dx) + Math.abs(dy) < 6) return;
+                    moving = true;
+                    slot.dragging = true;
+                    slot.z = 10;
+                    slot.x = origin.x + dx;
+                    slot.y = origin.y + dy;
+                }
+                onReleased: mouse => {
+                    slot.dragging = false;
+                    if (!moving) return;
+                    // Remember where it was dropped, then let the layout place it there.
+                    desk.positions[slot.key] = [Math.max(0, Math.min(desk.width - desk.cellWidth, slot.x)),
+                                                Math.max(0, Math.min(desk.height - desk.cellHeight, slot.y))];
+                    desk.savePositions();
+                    slot.z = 0;
+                    slot.x = Qt.binding(() => slot.spot[0]);
+                    slot.y = Qt.binding(() => slot.spot[1]);
+                    desk.rebuild();
+                    Qt.callLater(() => moving = false);
                 }
                 onClicked: mouse => {
+                    if (moving) return;
                     if (slot.entry.kind === "stack" && mouse.button === Qt.LeftButton) {
                         // A stack fans out in place; click again to fold it.
                         desk.expandedStack = desk.expandedStack === slot.entry.title ? "" : slot.entry.title;
@@ -553,28 +589,104 @@ Window {
                         volumeMenu.popup(p.x, p.y);
                     }
                 }
-                onDoubleClicked: if (slot.entry.kind === "volume") desk.openVolume(slot.entry.volume)
+                onDoubleClicked: if (slot.entry.kind === "volume" && !moving) desk.openVolume(slot.entry.volume)
             }
         }
     }
 
     // ---- Menus --------------------------------------------------------------------------------
+    // Open With and KDE's file actions (Quick Actions, Services), as in Finder's windows.
+    property var menuApps: []
+    readonly property var hiddenGroups: ["Share", "Compress", "Activities", "Assign Tags", "Open With"]
+    Component { id: dynMenu; FinderMenu {} }
+    Component { id: dynItem; FinderMenuItem {} }
+    Component { id: dynSeparator; FinderSeparator {} }
+    function fillActions(menu, entries, created) {
+        let lastWasSeparator = true;
+        for (const e of entries) {
+            if (e.separator) {
+                if (!lastWasSeparator) { const sep = dynSeparator.createObject(menu); menu.addItem(sep); created.push(sep); lastWasSeparator = true; }
+                continue;
+            }
+            if (hiddenGroups.indexOf(e.text) >= 0 || /Loading/.test(e.text)) continue;
+            if (e.submenu) {
+                const sub = dynMenu.createObject(menu, { title: e.text });
+                fillActions(sub, e.submenu, created);
+                if (sub.count === 0) { sub.destroy(); continue; }
+                menu.addMenu(sub);
+                created.push(sub);
+            } else {
+                const item = dynItem.createObject(menu, { text: e.text, enabled: e.enabled !== false });
+                item.icon.name = e.icon || "";
+                item.triggered.connect(() => host.triggerFileAction(e.id));
+                menu.addItem(item);
+                created.push(item);
+            }
+            lastWasSeparator = false;
+        }
+    }
+    function refillActions(menu, entries) {
+        for (const o of menu.created) { if (o.subMenu === undefined && o.count !== undefined) menu.removeMenu(o); else menu.removeItem(o); o.destroy(); }
+        const created = [];
+        fillActions(menu, entries, created);
+        menu.created = created;
+    }
+    function prepareItemMenu() {
+        const items = selectedItems();
+        const urls = items.map(i => i.url);
+        menuApps = items.length === 1 && !items[0].isDir ? host.openWithApps(items[0].mimeType) : [];
+        refillActions(itemQuickActions, host.fileActions(urls, "plugins"));
+        refillActions(itemServices, host.fileActions(urls, "services"));
+    }
     FinderMenu {
         id: itemMenu
         FinderMenuItem { text: qsTr("Open"); icon.name: "document-open-symbolic"; onTriggered: desk.selectedItems().forEach(i => desk.openItem(i)) }
+        FinderMenu {
+            id: openWith
+            title: qsTr("Open With")
+            Instantiator {
+                model: desk.menuApps
+                delegate: FinderMenuItem {
+                    required property var modelData
+                    required property int index
+                    text: index === 0 ? qsTr("%1 (default)").arg(modelData.name) : modelData.name
+                    icon.name: modelData.icon
+                    onTriggered: host.openWithApp(desk.selectedUrls(), modelData.id)
+                }
+                onObjectAdded: (index, object) => openWith.insertItem(index, object)
+                onObjectRemoved: (index, object) => openWith.removeItem(object)
+            }
+            FinderSeparator {}
+            FinderMenuItem { text: qsTr("Other…"); onTriggered: host.chooseApp(desk.selectedUrls()) }
+        }
         FinderSeparator {}
         FinderMenuItem { text: qsTr("Move to Trash"); icon.name: "user-trash-symbolic"; onTriggered: host.trash(desk.selectedUrls()) }
         FinderSeparator {}
         FinderMenuItem { text: qsTr("Get Info"); icon.name: "help-about-symbolic"; onTriggered: desk.getInfo(desk.selectedItems()) }
+        // KDE's full Properties dialog (permissions, owner, checksums), as in Dolphin.
+        FinderMenuItem { text: qsTr("Properties…"); icon.name: "document-properties-symbolic"; onTriggered: host.showProperties(desk.selectedUrls()) }
         FinderMenuItem { text: qsTr("Rename"); icon.name: "edit-rename-symbolic"; enabled: picks.count === 1; onTriggered: rename.start(desk.selectedItems()[0]) }
         FinderMenuItem {
             text: picks.count === 1 ? qsTr("Compress “%1”").arg(desk.selectedItems()[0]?.name ?? "") : qsTr("Compress %1 Items").arg(picks.count)
             icon.name: "archive-insert-symbolic"
             onTriggered: host.compress(desk.selectedUrls())
         }
+        FinderMenuItem { text: qsTr("Duplicate"); icon.name: "edit-copy-symbolic"; onTriggered: host.duplicate(desk.selectedUrls()) }
+        FinderMenuItem { text: qsTr("Make Alias"); icon.name: "insert-link-symbolic"; onTriggered: host.makeAlias(desk.selectedUrls()) }
         FinderMenuItem { text: qsTr("Quick Look"); icon.name: "view-visible-symbolic"; onTriggered: quickLook.toggle(desk.selectedItems()[0]) }
+        FinderMenuItem {
+            visible: picks.count === 1 && !!desk.selectedItems()[0] && desk.selectedItems()[0].isDir
+            text: qsTr("Open in Terminal"); icon.name: "utilities-terminal-symbolic"
+            onTriggered: host.openTerminal(desk.selectedItems()[0].url)
+        }
         FinderSeparator {}
+        FinderMenuItem { text: qsTr("Cut"); icon.name: "edit-cut-symbolic"; onTriggered: host.copyToClipboard(desk.selectedUrls(), true) }
         FinderMenuItem { text: qsTr("Copy"); icon.name: "edit-copy-symbolic"; onTriggered: host.copyToClipboard(desk.selectedUrls(), false) }
+        FinderMenuItem {
+            text: picks.count === 1 ? qsTr("Copy “%1” as Pathname").arg(desk.selectedItems()[0]?.name ?? "") : qsTr("Copy %1 Items as Pathnames").arg(picks.count)
+            icon.name: "edit-copy-path-symbolic"
+            onTriggered: host.copyPaths(desk.selectedUrls())
+        }
         FinderSeparator {}
         Item {
             implicitWidth: 230
@@ -602,6 +714,10 @@ Window {
                 }
             }
         }
+        FinderSeparator {}
+        FinderMenu { id: itemQuickActions; title: qsTr("Quick Actions"); property var created: [] }
+        FinderSeparator {}
+        FinderMenu { id: itemServices; title: qsTr("Services"); property var created: [] }
     }
     TagDots { id: tagColors; visible: false }
 
@@ -616,6 +732,8 @@ Window {
         FinderMenuItem { text: qsTr("New Folder"); icon.name: "folder-new-symbolic"; onTriggered: desk.newFolderAt(desk.menuPoint.x, desk.menuPoint.y) }
         FinderSeparator {}
         FinderMenuItem { text: qsTr("Get Info"); icon.name: "help-about-symbolic"; onTriggered: desk.getInfo([desktopFolder.selfItem()]) }
+        FinderMenuItem { text: qsTr("Properties…"); icon.name: "document-properties-symbolic"; onTriggered: host.showProperties([desk.desktopUrl]) }
+        FinderMenuItem { text: qsTr("Open in Terminal"); icon.name: "utilities-terminal-symbolic"; onTriggered: host.openTerminal(desk.desktopUrl) }
         FinderMenuItem { text: qsTr("Change Wallpaper…"); icon.name: "preferences-desktop-wallpaper-symbolic"; onTriggered: host.changeWallpaper() }
         FinderSeparator {}
         FinderMenuItem { text: qsTr("Use Stacks"); checkable: true; checked: desk.useStacks; onTriggered: host.setSetting("DesktopStacks", !desk.useStacks) }

@@ -100,6 +100,21 @@ static QString launchersPath()
     return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/mangoos/dock-apps");
 }
 
+// Finder and Launchpad always come first in the Dock, in that order, and
+// can't be removed or moved (as on macOS). Everything after is the user's.
+static const QStringList RequiredLaunchers = {QStringLiteral("preferred://filemanager"),
+                                              QStringLiteral("applications:org.mangoos.Launchpad.desktop")};
+static QStringList withRequired(const QStringList &list)
+{
+    static const QRegularExpression required(QStringLiteral(
+        "^preferred://filemanager|org\\.mangoos\\.(Finder|Launchpad)\\.desktop|org\\.kde\\.mac-tahoe-liquid-kde\\.apps\\.desktop"));
+    QStringList out = RequiredLaunchers;
+    for (const QString &launcher : list)
+        if (!required.match(launcher).hasMatch() && !out.contains(launcher))
+            out << launcher;
+    return out;
+}
+
 QStringList DockHost::launchers() const
 {
     QFile file(launchersPath());
@@ -112,7 +127,7 @@ QStringList DockHost::launchers() const
                 own << line;
         }
     }
-    return own.isEmpty() ? plasmaLaunchers() : own;
+    return withRequired(own.isEmpty() ? plasmaLaunchers() : own);
 }
 
 void DockHost::setLaunchers(const QStringList &launchers)
@@ -122,7 +137,7 @@ void DockHost::setLaunchers(const QStringList &launchers)
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate))
         return;
     QTextStream out(&file);
-    for (const QString &launcher : launchers)
+    for (const QString &launcher : withRequired(launchers))
         out << launcher << '\n';
 }
 

@@ -17,6 +17,6 @@ target_link_libraries(mangoos-dock PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quic
 include(GNUInstallDirs)
 install(TARGETS mangoos-dock RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES sounds/dock-poof.wav DESTINATION ${CMAKE_INSTALL_DATADIR}/mangoos/sounds)
-install(FILES org.mangoos.Dock.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES org.mangoos.Dock.desktop org.mangoos.Launchpad.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 # Starts with the session (the image installs it under /etc/xdg/autostart).
 install(FILES mangoos-dock-autostart.desktop DESTINATION ${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/autostart RENAME org.mangoos.Dock.desktop)

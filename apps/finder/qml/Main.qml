@@ -461,15 +461,26 @@ QQC2.ApplicationWindow {
         FinderMenuItem { text: qsTr("Move to Trash"); icon.name: "user-trash-symbolic"; onTriggered: host.trash(contextMenu.urls) }
         FinderSeparator {}
         FinderMenuItem { text: qsTr("Get Info"); icon.name: "help-about-symbolic"; onTriggered: window.getInfo(contextMenu.items) }
+        // KDE's full Properties dialog (permissions, owner, checksums), as in Dolphin.
+        FinderMenuItem { text: qsTr("Properties…"); icon.name: "document-properties-symbolic"; onTriggered: host.showProperties(contextMenu.urls) }
         FinderMenuItem { text: qsTr("Rename"); icon.name: "edit-rename-symbolic"; enabled: contextMenu.items.length === 1; onTriggered: renameDialog.start(contextMenu.items[0]) }
         FinderMenuItem {
             text: contextMenu.items.length === 1 ? qsTr("Compress “%1”").arg(contextMenu.items[0].name) : qsTr("Compress %1 Items").arg(contextMenu.items.length)
             icon.name: "archive-insert-symbolic"
             onTriggered: host.compress(contextMenu.urls)
         }
+        FinderMenuItem { text: qsTr("Duplicate"); icon.name: "edit-copy-symbolic"; onTriggered: host.duplicate(contextMenu.urls) }
+        FinderMenuItem { text: qsTr("Make Alias"); icon.name: "insert-link-symbolic"; onTriggered: host.makeAlias(contextMenu.urls) }
         FinderMenuItem { text: qsTr("Quick Look"); icon.name: "view-visible-symbolic"; onTriggered: quickLook.toggle(contextMenu.items[0]) }
+        FinderMenuItem { visible: contextMenu.oneFolder; text: qsTr("Open in Terminal"); icon.name: "utilities-terminal-symbolic"; onTriggered: host.openTerminal(contextMenu.items[0].url) }
         FinderSeparator {}
+        FinderMenuItem { text: qsTr("Cut"); icon.name: "edit-cut-symbolic"; onTriggered: host.copyToClipboard(contextMenu.urls, true) }
         FinderMenuItem { text: qsTr("Copy"); icon.name: "edit-copy-symbolic"; onTriggered: host.copyToClipboard(contextMenu.urls, false) }
+        FinderMenuItem {
+            text: contextMenu.items.length === 1 ? qsTr("Copy “%1” as Pathname").arg(contextMenu.items[0].name) : qsTr("Copy %1 Items as Pathnames").arg(contextMenu.items.length)
+            icon.name: "edit-copy-path-symbolic"
+            onTriggered: host.copyPaths(contextMenu.urls)
+        }
         FinderMenuItem { text: qsTr("Share…"); icon.name: "emblem-shared-symbolic"; onTriggered: shareSheet.openFor(contextMenu.items) }
         FinderSeparator {}
         // macOS's colour tags (plain items: a menu row would swallow the click).
@@ -513,6 +524,8 @@ QQC2.ApplicationWindow {
         FinderMenuItem { visible: !String(folder.url).startsWith("trash:"); text: qsTr("New Folder"); icon.name: "folder-new-symbolic"; onTriggered: host.newFolder(folder.url, qsTr("untitled folder")) }
         FinderSeparator {}
         FinderMenuItem { text: qsTr("Get Info"); icon.name: "help-about-symbolic"; onTriggered: window.getInfo([folder.selfItem()]) }
+        FinderMenuItem { text: qsTr("Properties…"); icon.name: "document-properties-symbolic"; onTriggered: host.showProperties([folder.url]) }
+        FinderMenuItem { visible: String(folder.url).startsWith("file:"); text: qsTr("Open in Terminal"); icon.name: "utilities-terminal-symbolic"; onTriggered: host.openTerminal(folder.url) }
         FinderSeparator {}
         FinderMenuItem { text: qsTr("Paste Item"); icon.name: "edit-paste-symbolic"; onTriggered: host.paste(folder.url) }
         FinderSeparator {}

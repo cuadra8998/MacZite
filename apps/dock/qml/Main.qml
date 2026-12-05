@@ -65,7 +65,7 @@ Window {
     }
     // iconSize is the visible squircle size. It changes live while the
     // divider is dragged; committedIconSize is what reserves screen space.
-    property real iconSize: sane(host.value("IconSize", 48), 48, 16, 128)
+    property real iconSize: sane(host.value("IconSize", 48), 48, 16, maxIconSize)
     property real committedIconSize: iconSize
     property real magnification: sane(host.value("Magnification", 2.0), 2.0, 1.0, 2.6)
     property bool autohide: String(host.value("Autohide", "false")) === "true"
@@ -86,7 +86,7 @@ Window {
         function onDownloadsChanged() { dock.refreshDownloads(); }
         function onSettingsChanged() {
             if (!dock.resizing) {
-                dock.iconSize = dock.sane(host.value("IconSize", 48), 48, 16, 128);
+                dock.iconSize = dock.sane(host.value("IconSize", 48), 48, 16, dock.maxIconSize);
                 dock.committedIconSize = dock.iconSize;
             }
             dock.magnification = dock.sane(host.value("Magnification", 2.0), 2.0, 1.0, 2.6);
@@ -97,6 +97,24 @@ Window {
             dock.animateLaunch = String(host.value("AnimateLaunch", "true")) !== "false";
             dock.indicators = String(host.value("Indicators", "true")) !== "false";
         }
+    }
+
+    // ---- Largest size that fits ------------------------------------------------
+    // The Dock never grows past the screen's sides (a margin each side), and
+    // stays a sensible share of the screen's height: 128 at most, as on macOS.
+    readonly property real maxIconSize: {
+        const n = Math.max(1, itemCount);
+        // Width per pixel of icon size: icons, the divider, gaps, end padding.
+        const units = (n - (separatorIndex >= 0 ? 1 : 0)) + (separatorIndex >= 0 ? 0.3 : 0) + 0.31 * (n - 1) + 2 * 0.37;
+        const byWidth = (Screen.width - 2 * 24) / units;
+        const byHeight = Screen.height * 0.075;
+        return Math.max(16, Math.floor(Math.min(128, byWidth, byHeight)));
+    }
+    // More apps open: shrink to fit (the saved size comes back when they close).
+    onMaxIconSizeChanged: {
+        if (resizing) return;
+        const wanted = sane(host.value("IconSize", 48), 48, 16, maxIconSize);
+        if (Math.abs(wanted - iconSize) >= 1) { iconSize = wanted; committedIconSize = wanted; }
     }
 
     // ---- macOS proportions (measured from macOS 26 footage) -----------------
@@ -246,7 +264,12 @@ Window {
     readonly property var dragItem: dragging ? taskRepeater.itemAt(dragIndex) : null
     readonly property bool dragPinned: !!dragItem && !!dragItem.launcherUrl
         && tasksModel.launcherPosition(dragItem.launcherUrl) >= 0
-    readonly property bool dragRemoves: dragPinned && dragPoint.y < glassTop - iconSize * 1.2
+    readonly property bool dragRemoves: dragPinned && !isRequired(dragItem.launcherUrl) && dragPoint.y < glassTop - iconSize * 1.2
+    // Finder and Launchpad: always the first two, can't be moved or removed.
+    readonly property int requiredCount: 2
+    function isRequired(url) {
+        return /^preferred:\/\/filemanager|org\.mangoos\.(Finder|Launchpad)\.desktop|mac-tahoe-liquid-kde\.apps\.desktop/.test(String(url || ""));
+    }
 
     readonly property var layout: {
         const v = iconSize, n = itemCount;
@@ -361,18 +384,19 @@ Window {
             if (dock.resizing) {
                 // Drag up to grow; the Dock is 1.6 icons tall, so follow the edge.
                 const size = resizeStartSize + (resizeStartY - mouse.y) / 1.6;
-                if (isFinite(size)) dock.iconSize = Math.max(16, Math.min(128, size));
+                if (isFinite(size)) dock.iconSize = Math.max(16, Math.min(dock.maxIconSize, size));
                 return;
             }
             if (pressed && !dock.dragging && (mouse.buttons & Qt.LeftButton) && !clickValid
                     && dock.kindAt(pressIndex) === "task") {
-                dock.dragIndex = pressIndex;
+                const pressed = taskRepeater.itemAt(pressIndex);
+                if (!pressed || !dock.isRequired(pressed.launcherUrl)) dock.dragIndex = pressIndex;
             }
             if (dock.dragging) {
                 dock.dragPoint = Qt.point(mouse.x, mouse.y);
                 // Reorder live as the icon passes its neighbours.
                 const target = dock.indexAt(mouse.x);
-                if (target >= 0 && target < dock.taskCount && target !== dock.dragIndex
+                if (target >= dock.requiredCount && target < dock.taskCount && target !== dock.dragIndex
                         && mouse.y > dock.glassTop - dock.iconSize) {
                     tasksModel.move(dock.dragIndex, target);
                     dock.dragIndex = target;
@@ -423,7 +447,7 @@ Window {
             if (!dock.resizing) return;
             clickValid = false;
             dock.resizing = false;
-            const size = dock.sane(Math.round(dock.iconSize), dock.committedIconSize, 16, 128);
+            const size = dock.sane(Math.round(dock.iconSize), dock.committedIconSize, 16, dock.maxIconSize);
             dock.iconSize = size;
             dock.committedIconSize = size;
             host.setValue("IconSize", size);
@@ -1053,7 +1077,7 @@ Window {
             const actions = url ? appEntries(url) : [];
             if (actions.length) { entries.push(...actions); entries.push({ separator: true }); }
             const options = [];
-            if (url) {
+            if (url && !dock.isRequired(url)) {
                 const pinned = tasksModel.launcherPosition(url) >= 0;
                 options.push({ text: qsTr("Keep in Dock"), checked: pinned, action: () => {
                     if (pinned) tasksModel.requestRemoveLauncher(url); else tasksModel.requestAddLauncher(url);

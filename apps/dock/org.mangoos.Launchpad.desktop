@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Launchpad
+Comment=Show all your apps
+Icon=view-app-grid
+# Opens the full-screen app grid (the same as the Super key).
+Exec=dbus-send --session --type=method_call --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.activateLauncherMenu
+NoDisplay=true
+StartupNotify=false
