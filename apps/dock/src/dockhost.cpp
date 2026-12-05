@@ -23,6 +23,7 @@
 #include <QImage>
 #include <QtMath>
 #include <QFile>
+#include <QSettings>
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QStandardPaths>
@@ -490,4 +491,16 @@ void DockHost::copyUrls(const QStringList &urls) const
         list << QUrl(url);
     data->setUrls(list);
     QGuiApplication::clipboard()->setMimeData(data);
+}
+
+int DockHost::genieDuration() const
+{
+    const QString config = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+    QSettings kwin(config + QStringLiteral("/kwinrc"), QSettings::IniFormat);
+    int ms = kwin.value(QStringLiteral("Effect-mangoos_genie/AnimationDuration"), 500).toInt();
+    if (ms <= 0)
+        ms = 500;
+    QSettings globals(config + QStringLiteral("/kdeglobals"), QSettings::IniFormat);
+    const double factor = globals.value(QStringLiteral("KDE/AnimationDurationFactor"), 1.0).toDouble();
+    return qRound(ms * (factor > 0 ? factor : 1.0));
 }

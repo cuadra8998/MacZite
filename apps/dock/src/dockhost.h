@@ -49,6 +49,10 @@ public:
     // Light or dark as the system is now. The Dock always runs and apps
     // don't reload their palette, so it follows the appearance state file.
     Q_INVOKABLE bool darkAppearance() const;
+    // How long KWin's Genie runs (ms): its AnimationDuration (kwinrc) times
+    // the global animation speed (kdeglobals), so the Dock's preview appears
+    // exactly as the window lands.
+    Q_INVOKABLE int genieDuration() const;
 Q_SIGNALS:
     void trashChanged();
     void appearanceChanged();

@@ -182,26 +182,59 @@ Window {
     property var slotTarget: ({})
     // macOS 26 (measured): the gap opens in the first ~0.2 s with an
     // ease-out, then the window pours into it; the whole Genie is ~0.4 s.
-    readonly property int slotDuration: 200
-    readonly property int genieDuration: 400
+    // The gap opens (or closes) in half the Genie's time, so it keeps pace
+    // with the window at any animation speed.
+    readonly property int slotDuration: Math.max(120, Math.round(genieDuration * 0.5))
+    // KWin's Genie length (its setting times the animation speed), read again
+    // now and then in case it's changed in System Settings.
+    property int genieDuration: host.genieDuration()
+    Timer { interval: 5000; repeat: true; running: true; onTriggered: dock.genieDuration = host.genieDuration() }
     function updateMinimized(wid, minimized) {
         if (!wid) return;
         const order = minimizedOrder.slice();
         const at = order.indexOf(wid);
         const factor = Object.assign({}, slotFactor), target = Object.assign({}, slotTarget);
+        const closing = Object.assign({}, closeAt);
         if (minimized) {
             if (at < 0) { order.push(wid); factor[wid] = 0; }
             target[wid] = 1;
+            delete closing[wid];
         } else if (at >= 0) {
-            target[wid] = 0;
+            // As on macOS, the window rises out of its slot: the slot stays
+            // open while the Genie leaves it, then closes behind the window.
+            closing[wid] = Date.now() + Math.round(genieDuration * 0.55);
+            closeAt = closing;
+            slotCloser.start();
+            publishTimer.restart();
+            return;
         } else {
             return;
         }
+        closeAt = closing;
         minimizedOrder = order;
         slotFactor = factor;
         slotTarget = target;
         slotAnimator.start();
         publishTimer.restart();
+    }
+    property var closeAt: ({})
+    Timer {
+        id: slotCloser
+        interval: 16
+        repeat: true
+        onTriggered: {
+            const now = Date.now(), closing = Object.assign({}, dock.closeAt), target = Object.assign({}, dock.slotTarget);
+            let changed = false;
+            for (const wid of Object.keys(closing)) {
+                if (closing[wid] > now) continue;
+                target[wid] = 0;
+                delete closing[wid];
+                changed = true;
+            }
+            dock.closeAt = closing;
+            if (changed) { dock.slotTarget = target; slotAnimator.start(); }
+            if (Object.keys(closing).length === 0) stop();
+        }
     }
     Timer {
         id: slotAnimator
@@ -296,6 +329,17 @@ Window {
             }
             scales.push(s);
             widths.push(base[i] * s);
+        }
+        // A nearly full-width Dock can't spread past the screen's sides: as on
+        // macOS, magnification gives way so every icon stays on screen.
+        const room = width - 2 * 24;
+        const spread = widths.reduce((a, b) => a + b, 0) + gapTotal + 2 * endPadding;
+        if (spread > room && spread > baseTotal) {
+            const keep = Math.max(0, (room - baseTotal) / (spread - baseTotal));
+            for (let i = 0; i < n; ++i) {
+                widths[i] = base[i] + (widths[i] - base[i]) * keep;
+                scales[i] = 1 + (scales[i] - 1) * keep;
+            }
         }
         // The glass widens to hold the spread icons, centred like macOS.
         const total = widths.reduce((a, b) => a + b, 0) + gapTotal + 2 * endPadding;
@@ -688,17 +732,37 @@ Window {
             Component.onCompleted: { landed = minimized; dock.updateMinimized(wid, minimized); }
             Component.onDestruction: dock.updateMinimized(wid, false)
             visible: order >= 0
-            x: dock.layout.x[slotIndex] ?? 0
-            width: dock.layout.w[slotIndex] ?? dock.iconSize
+            // Plasma takes a window's minimize target from this item's own
+            // place, so a window that isn't minimized yet waits (unseen) where
+            // its slot will open: beside the Trash, half a slot to the left.
+            readonly property real pendingX: (dock.layout.base[dock.trashIndex] ?? (dock.width / 2)) - (dock.iconSize + dock.gap) / 2 - dock.iconSize / 2
+            x: order >= 0 ? (dock.layout.x[slotIndex] ?? 0) : pendingX
+            width: order >= 0 ? (dock.layout.w[slotIndex] ?? dock.iconSize) : dock.iconSize
             height: width
             y: dock.iconBottom - width
             // The preview appears as the window lands, not before.
             // The poured window becomes the thumbnail as the Genie ends.
             readonly property real openness: dock.slotFactor[wid] ?? 1
             property bool landed: false
-            Timer { id: landTimer; interval: dock.genieDuration - 30; onTriggered: win.landed = true }
+            // The preview fades in over the Genie's last moments, exactly where
+            // the window lands, so the window turns into its thumbnail.
+            Timer { id: landTimer; interval: Math.max(0, dock.genieDuration - 70); onTriggered: win.landed = true }
             opacity: landed && minimized ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 60 } }
+            Behavior on opacity { NumberAnimation { duration: 90 } }
+            // The thumbnail's rectangle: the window's own shape, fitted in the
+            // slot. The Genie aims at exactly this rectangle.
+            readonly property real aspect: {
+                const g = model.Geometry;
+                return g && g.width > 0 && g.height > 0 ? g.width / g.height : 1.6;
+            }
+            Item {
+                id: frame
+                readonly property real inner: win.width * 0.88
+                width: win.aspect >= 1 ? inner : inner * win.aspect
+                height: win.aspect >= 1 ? inner / win.aspect : inner
+                x: (win.width - width) / 2
+                y: (win.height - height) / 2
+            }
             function publish() {
                 if (!wid || (order >= 0 && openness < 0.999)) return;
                 // Not minimized yet: aim where its slot will be. The new slot
@@ -707,13 +771,17 @@ Window {
                 const v = dock.iconSize;
                 const c = order >= 0 ? (dock.layout.base[slotIndex] ?? (dock.width / 2))
                     : (dock.layout.base[dock.trashIndex] ?? (dock.width / 2)) - (v + dock.gap) / 2;
-                const p = dock.toGlobal(c - v / 2, dock.height - dock.bottomGap - (dock.dockHeight + v) / 2);
+                // Plasma places the target at the delegate item given (frame:
+                // the thumbnail's rectangle) and takes its size from the rect.
+                const inner = v * 0.88;
+                const fw = win.aspect >= 1 ? inner : inner * win.aspect, fh = win.aspect >= 1 ? inner / win.aspect : inner;
+                const p = dock.toGlobal(c - fw / 2, dock.height - dock.bottomGap - (dock.dockHeight + fh) / 2);
                 windowsModel.requestPublishDelegateGeometry(windowsModel.makeModelIndex(index),
-                    Qt.rect(p.x, p.y, v, v), win);
+                    Qt.rect(p.x, p.y, fw, fh), frame);
             }
             Rectangle {
-                anchors.fill: parent
-                anchors.margins: parent.width * 0.06
+                x: frame.x; y: frame.y
+                width: frame.width; height: frame.height
                 radius: 4
                 color: Qt.rgba(0, 0, 0, 0.25)
                 Loader {
@@ -763,15 +831,23 @@ Window {
     Rectangle {
         id: nameLabel
         readonly property int target: dock.hoveredIndex
-        readonly property string text: dock.labelFor(target)
+        readonly property string current: target >= 0 ? dock.labelFor(target) : ""
+        // While fading out, keep the last name and place (otherwise it shrinks
+        // to an empty dot at the window's corner, the screen's left edge).
+        property string text: ""
+        onCurrentChanged: if (current !== "") text = current
+        property real lastX: 0
+        property real lastY: 0
+        Binding on lastX { when: nameLabel.target >= 0; value: dock.layout.x[nameLabel.target] + dock.layout.w[nameLabel.target] / 2 - nameLabel.width / 2; restoreMode: Binding.RestoreNone }
+        Binding on lastY { when: nameLabel.target >= 0; value: dock.iconBottom - dock.layout.w[nameLabel.target] - nameLabel.height - 10; restoreMode: Binding.RestoreNone }
         visible: opacity > 0
-        opacity: text !== "" ? 1 : 0
+        opacity: current !== "" ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 120 } }
         width: Math.min(labelText.implicitWidth + 24, 360)
         height: labelText.implicitHeight + 10
         radius: height / 2
-        x: target >= 0 ? (dock.layout.x[target] + dock.layout.w[target] / 2 - width / 2) : 0
-        y: target >= 0 ? (dock.iconBottom - dock.layout.w[target] - height - 10) : 0
+        x: lastX
+        y: lastY
         color: ink.panel(0.82)
         border.color: ink.wash(0.12)
         Text {
