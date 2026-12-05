@@ -13,6 +13,16 @@ import sys
 TRASH = "offline/plasmoids/org.kde.mac-tahoe-liquid-kde.trashcan/contents/ui/main.qml"
 
 PATCHES = [
+    # The menu bar logo: by default Tahoe shows the icon theme's
+    # start-here-symbolic (an Apple logo). Default to its built-in logo
+    # instead, which MangoOS replaces with the mango (menu-icons/apple.svg),
+    # and call that choice MangoOS in Tahoe's settings.
+    ("offline/plasmoids/org.kde.mac.tahoe.liquid.globalmenu/main.xml", "mango logo by default",
+     '    <entry name="menuIconPreset" type="String">\n      <default>custom</default>',
+     '    <entry name="menuIconPreset" type="String">\n      <default>apple</default>'),
+    ("scripts/system_menu_preferences.py", "mango logo choice named MangoOS",
+     '    "apple": "Apple",\n',
+     '    "apple": "MangoOS",\n'),
     # The menu bar's logo is a mango (tahoe-overrides/.../menu-icons/apple.svg,
     # original artwork): record that instead of the Apple logo it replaces.
     ("offline/plasmoids/org.kde.mac.tahoe.liquid.globalmenu/qml/menu-icons/sources.json", "mango logo provenance",
