@@ -55,8 +55,9 @@ SettingsPage {
     property bool startupSound: false
     function readEffects() {
         page.theme = host.readConfig("kdeglobals", "Sounds", "Theme", "ocean");
-        // The startup chime is a system service (it plays before anyone logs in).
-        host.runAsync("systemctl", ["is-enabled", "mangoos-startup-chime.service"], (code, out) => page.startupSound = out.trim() === "enabled");
+        // The startup chime plays before anyone logs in; it's on unless
+        // /etc/mangoos/startup-chime says "off".
+        host.runAsync("cat", ["/etc/mangoos/startup-chime"], (code, out) => page.startupSound = out.trim() !== "off");
         host.runAsync("sh", ["-c", "for d in \"$HOME/.local/share/sounds\"/* /usr/share/sounds/*; do [ -f \"$d/index.theme\" ] && printf '%s\\t%s\\n' \"$(basename \"$d\")\" \"$(sed -n 's/^Name=//p' \"$d/index.theme\" | head -1)\"; done"],
             (code, out) => {
                 const seen = {};
@@ -74,12 +75,14 @@ SettingsPage {
         host.launch("kwriteconfig6", ["--notify", "--file", "kdeglobals", "--group", "Sounds", "--key", "Theme", themeId]);
         preview(themeId);
     }
-    // "Play sound on startup": MangoOS's chime at power-on, as on a Mac (the
-    // mangoos-startup-chime service); turning it on or off asks for the
-    // administrator's password. Plasma's own login sound stays off.
+    // "Play sound on startup": MangoOS's chime at power-on, as on a Mac
+    // (played by the mangoos-startup-chime service). Plasma's own login
+    // sound stays off.
     function setStartupSound(on) {
-        host.runAsync("pkexec", ["systemctl", on ? "enable" : "disable", "mangoos-startup-chime.service"], () =>
-            host.runAsync("systemctl", ["is-enabled", "mangoos-startup-chime.service"], (code, out) => page.startupSound = out.trim() === "enabled"));
+        // Asks for the administrator password. The service itself always runs
+        // (the boot screen waits for it), so only the sound is switched.
+        host.runAsync("pkexec", ["sh", "-c", "mkdir -p /etc/mangoos && echo \"$1\" > /etc/mangoos/startup-chime", "sh", on ? "on" : "off"], () =>
+            host.runAsync("cat", ["/etc/mangoos/startup-chime"], (code, out) => page.startupSound = out.trim() !== "off"));
     }
     function playStartupChime() {
         // The image installs it system-wide; a copy in the home folder wins.

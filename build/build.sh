@@ -64,7 +64,7 @@ install -Dm644 /usr/share/mangoos/startup-chime/mangoos-startup-chime.service /u
 install -Dm755 /usr/share/mangoos/startup-chime/mangoos-startup-chime /usr/libexec/mangoos-startup-chime
 install -Dm644 /usr/share/mangoos/startup-chime/startup-chime.wav /usr/share/mangoos/sounds/startup-chime.wav
 systemctl enable mangoos-startup-chime.service
-test -L /etc/systemd/system/basic.target.wants/mangoos-startup-chime.service
+test -L /etc/systemd/system/sysinit.target.wants/mangoos-startup-chime.service
 
 echo "==> MangoOS login screen (the lock screen's look at boot)"
 python3 "$HERE/login-greeter.py"

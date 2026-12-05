@@ -1,7 +1,24 @@
 #!/bin/sh
-# MangoOS startup chime: wait briefly for the sound card, then play.
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-    grep -q '^ *[0-9]' /proc/asound/cards 2>/dev/null && break
-    sleep 0.3
+# MangoOS startup chime: play it, then let the boot screen show the logo.
+show_logo() { plymouth update --status=mangoos-chime >/dev/null 2>&1; }
+
+if [ "$(cat /etc/mangoos/startup-chime 2>/dev/null)" = off ]; then
+    show_logo
+    exit 0
+fi
+# Wait (up to ~6 s) for a sound card with a playback device.
+i=0
+while [ $i -lt 30 ]; do
+    if ls /dev/snd/pcmC*p >/dev/null 2>&1 && grep -q '^ *[0-9]' /proc/asound/cards 2>/dev/null; then
+        sleep 0.3   # let the saved volume settle in
+        aplay -q -D sysdefault /usr/share/mangoos/sounds/startup-chime.wav &
+        sleep 0.15
+        show_logo
+        wait
+        exit 0
+    fi
+    sleep 0.2
+    i=$((i + 1))
 done
-exec aplay -q -D sysdefault /usr/share/mangoos/sounds/startup-chime.wav
+# No sound card: just show the logo.
+show_logo

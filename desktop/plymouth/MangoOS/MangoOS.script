@@ -1,10 +1,13 @@
 # MangoOS boot screen (Plymouth script).
 #
 # Black, with MangoOS's logo (a cat asleep, hugging a mango) in the middle
-# and, as on macOS Tahoe, a thin progress bar near the bottom. The logo
-# fades in, then breathes: a slow, gentle rise and fall. Shutdown and
-# reboot show the logo without the bar. Messages, and the disk-password
-# prompt, work as in Tahoe's theme this replaces.
+# and, as on macOS Tahoe, a thin progress bar near the bottom. The logo is
+# still. As on a Mac, the startup chime comes first: the screen stays black
+# until the chime starts (the mangoos-startup-chime service tells us with
+# `plymouth update --status=mangoos-chime`), then the logo appears. If no
+# chime comes (it's off, or there's no sound card), the logo appears after
+# a few seconds anyway. Shutdown and reboot show the logo at once, without
+# the bar. Messages and the disk-password prompt work as in Tahoe's theme.
 #
 # One sprite at the screen's centre: Plymouth mirrors it to every display.
 
@@ -16,34 +19,17 @@ screen_h = Window.GetHeight();
 mode = Plymouth.GetMode();
 show_progress = (mode == "boot");
 
-# ── logo: 22% of the smaller side ─────────────────────────────────────────
+# ── logo: 22% of the smaller side, centred, still ─────────────────────────
 if (screen_w < screen_h)
   logo_size = Math.Int(screen_w * 0.22);
 else
   logo_size = Math.Int(screen_h * 0.22);
 centre_x = Window.GetX() + screen_w / 2;
 centre_y = Window.GetY() + screen_h / 2;
-
-# Breathing: frames pre-scaled once (scaling every frame would stutter).
-logo_source = Image("logo.png");
-frame_count = 24;
-breath = [];
-for (i = 0; i < frame_count; i++)
-{
-  # 0 .. 1 .. 0 over the cycle, eased (cosine).
-  phase = (1 - Math.Cos(i / frame_count * 2 * Math.Pi)) / 2;
-  s = Math.Int(logo_size * (1 + 0.035 * phase));
-  breath[i] = logo_source.Scale(s, s);
-}
-logo = Sprite(breath[0]);
-fun place_logo(image)
-{
-  logo.SetImage(image);
-  logo.SetX(centre_x - image.GetWidth() / 2);
-  # Grows upward from its base, like a breath.
-  logo.SetY(centre_y + logo_size / 2 - image.GetHeight());
-}
-place_logo(breath[0]);
+logo_image = Image("logo.png").Scale(logo_size, logo_size);
+logo = Sprite(logo_image);
+logo.SetX(centre_x - logo_size / 2);
+logo.SetY(centre_y - logo_size / 2);
 logo.SetOpacity(0);
 
 # ── progress bar near the bottom, in the middle ──────────────────────────
@@ -62,24 +48,40 @@ fill = Sprite();
 fill.SetX(bar_x);
 fill.SetY(bar_y);
 
-# ── animation (about 50 refreshes a second) ──────────────────────────────
+# ── showing the logo: after the chime starts (boot), at once otherwise ──
+shown = 0;
+fun show_logo()
+{
+  if (!shown)
+  {
+    shown = 1;
+    logo.SetOpacity(1);
+    if (show_progress)
+      track.SetOpacity(1);
+  }
+}
+if (!show_progress)
+  show_logo();
+fun on_status(status)
+{
+  if (status == "mangoos-chime")
+    show_logo();
+}
+Plymouth.SetUpdateStatusFunction(on_status);
+
+# ── refreshes (about 50 a second) ────────────────────────────────────────
 ticks = 0;
 target_progress = 0;
 shown_progress = 0;
 fun refresh()
 {
   ticks++;
-  # Fade in over the first ~0.7 s.
-  opacity = ticks / 35;
-  if (opacity > 1)
-    opacity = 1;
-  logo.SetOpacity(opacity);
-  if (show_progress)
-    track.SetOpacity(opacity);
-  # One breath every ~4 s.
-  place_logo(breath[Math.Int(ticks / 8) % frame_count]);
+  # No chime after ~12 s (off, or no sound card): show the logo anyway.
+  # (Some laptops' sound hardware takes ~10 s to load its firmware.)
+  if (ticks > 600)
+    show_logo();
   # The bar glides towards the real progress instead of jumping.
-  if (show_progress && shown_progress < target_progress)
+  if (shown && show_progress && shown_progress < target_progress)
   {
     shown_progress = shown_progress + (target_progress - shown_progress) * 0.08 + 0.0005;
     if (shown_progress > target_progress)
@@ -87,7 +89,6 @@ fun refresh()
     w = Math.Int(bar_w * shown_progress);
     if (w > 0)
       fill.SetImage(fill_source.Scale(w, bar_h));
-    fill.SetOpacity(opacity);
   }
 }
 Plymouth.SetRefreshFunction(refresh);
@@ -106,7 +107,7 @@ if (show_progress)
 
 fun on_quit()
 {
-  logo.SetOpacity(1);
+  show_logo();
 }
 Plymouth.SetQuitFunction(on_quit);
 
@@ -151,6 +152,7 @@ fun on_password(prompt, bullets)
   pw_sprite.SetOpacity(1);
   pw_sprite.SetX(Window.GetX() + screen_w / 2 - img.GetWidth() / 2);
   pw_sprite.SetY(centre_y + logo_size / 2 + Math.Int(screen_h * 0.08));
+  show_logo();
   pw_sprite.SetZ(10000);
 }
 Plymouth.SetDisplayPasswordFunction(on_password);

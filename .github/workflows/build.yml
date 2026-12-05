@@ -4,7 +4,7 @@ on:
   schedule:
     - cron: "20 7 * * *"   # daily, after Bazzite's own builds
   push:
-    branches: ["**"]          # other branches: test build only, not published
+    branches: ["**"]          # other branches: test images, tagged test-<branch>
     paths-ignore: ["**.md"]
   workflow_dispatch:
 
@@ -41,13 +41,20 @@ jobs:
             -t "mangoos:$(date -u +%Y%m%d)" .
 
       - name: Push to GitHub Container Registry
-        if: github.ref == 'refs/heads/main'
         env:
           REGISTRY_USER: ${{ github.actor }}
           REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         run: |
           owner="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
           echo "$REGISTRY_PASSWORD" | podman login ghcr.io -u "$REGISTRY_USER" --password-stdin
-          for tag in latest "$(date -u +%Y%m%d)"; do
-            podman push "mangoos:$tag" "ghcr.io/$owner/mangoos:$tag"
-          done
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            for tag in latest "$(date -u +%Y%m%d)"; do
+              podman push "mangoos:$tag" "ghcr.io/$owner/mangoos:$tag"
+            done
+          else
+            # Test branches: only under their own tag (test-<branch>), never
+            # latest, so nobody's updates pick them up.
+            tag="test-$(echo '${{ github.ref_name }}' | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9.\n-' '-')"
+            podman push mangoos:latest "ghcr.io/$owner/mangoos:$tag"
+            echo "Test image: ghcr.io/$owner/mangoos:$tag"
+          fi
