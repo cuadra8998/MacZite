@@ -1,0 +1,23 @@
+#!/usr/bin/env sh
+# MangoOS terminal greeting: the cat, then a short welcome (rendered with
+# glow, like Bazzite's greeting it replaces). Turned off with
+# `ujust toggle-user-motd`, as before.
+. "${MOTD_ENV_SCRIPT:-/usr/share/ublue-os/motd/env.sh}"
+MANGOOS_VERSION="$(cat /usr/share/mangoos/version 2>/dev/null)"
+export MANGOOS_VERSION
+# One tip, from MangoOS's tips.
+MOTD_TIP="$(cat /usr/share/mangoos/terminal/tips/*.md 2>/dev/null | shuf -n 1)"
+export MOTD_TIP
+TEMPLATE=/usr/share/mangoos/terminal/template.md
+THEME="/usr/share/ublue-os/motd/themes/${MOTD_FORCE_THEME:-orange}.json"
+[ -f "$THEME" ] || THEME=/usr/share/ublue-os/motd/themes/purple.json
+
+if [ -t 1 ]; then
+    printf '\n'
+    sed 's/^/  /' /usr/share/mangoos/terminal/mangoos-logo.txt
+fi
+if command -v tput >/dev/null 2>&1 && [ -t 1 ]; then
+    envsubst < "$TEMPLATE" | TERM=dumb glow -s "$THEME" -w "$(tput cols 2>/dev/null)" -
+else
+    envsubst < "$TEMPLATE" | TERM=dumb glow -s "$THEME" -
+fi

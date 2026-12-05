@@ -59,6 +59,13 @@ test -f /usr/share/plasma/plasmoids/org.mangoos.spotlight/contents/ui/PanelButto
 echo "==> MangoOS lock screen (macOS layout: clock at the top, user below)"
 python3 "$HERE/lockscreen-patch.py"
 
+echo "==> MangoOS terminal greeting and fastfetch (the cat, MangoOS links)"
+# Bazzite's greeting script (run from /etc/profile.d/user-motd.sh) becomes
+# MangoOS's; ujust toggle-user-motd still turns it off.
+install -m755 /usr/share/mangoos/terminal/mangoos-motd /usr/libexec/ublue-motd
+install -Dm644 /usr/share/mangoos/terminal/mangoos-fastfetch.sh /etc/profile.d/zz-mangoos-fastfetch.sh
+grep -q mangoos /usr/libexec/ublue-motd
+
 echo "==> MangoOS startup chime (on by default; System Settings > Sound)"
 install -Dm644 /usr/share/mangoos/startup-chime/mangoos-startup-chime.service /usr/lib/systemd/system/mangoos-startup-chime.service
 install -Dm755 /usr/share/mangoos/startup-chime/mangoos-startup-chime /usr/libexec/mangoos-startup-chime
